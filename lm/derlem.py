@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import time
 
 VIKI_SURUM = "20231101"
@@ -191,3 +192,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # Hugging Face akışının arka plan iş parçacıkları süreci açık tutabiliyor (Colab'da "Bitti" yazıp
+    # kapanmadan beklediği görüldü); dosyalar kapandığı için doğrudan çıkıyoruz.
+    sys.stdout.flush()
+    os._exit(0)
