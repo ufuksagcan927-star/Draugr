@@ -53,6 +53,9 @@ STRATA = [
     ("yakin",       2000, "g.parallax > 40"),
     ("hizli",       1000, "ABS(g.radial_velocity) > 150"),
 ]
+# Gökyüzü başına çok seyrek katmanlar: piksel piksel aramak yerine tüm gökten tek sorgu
+# (Gaia'nın random_index sırasıyla, yani rastgele). Bu iki koşul arşivde dizinli, sorgu saniyeler sürer.
+WHOLE_SKY = {"yakin", "hizli"}
 
 
 def tap(query, retries=5):
@@ -116,31 +119,47 @@ def main():
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     seen, rows = set(), []
+    cache = out / "strata"
+    cache.mkdir(exist_ok=True)
     for i, (name, n, where) in enumerate(STRATA):
         n = max(1, int(n * a.scale))
-        # Gaia source_id'si yıldızın HEALPix (seviye 12, iç içe) pikselini taşır: source_id // 2**35.
-        # Seviye 5 pikseli p, source_id aralığı [p * 2**49, (p + 1) * 2**49) demek. Pikseller karıştırılıp
-        # her birinden en çok k yıldız alınır; böylece örnek tüm gökyüzüne yayılır.
-        pix = list(range(12 * 4 ** 5))
-        random.Random(1000 + i).shuffle(pix)
-        k = max(5, -(-n // 120))
-        got, used, t0 = [], 0, time.time()
+        cf = cache / f"{name}_{n}.json"
+        if cf.exists():  # yarıda kalan bir çalışmayı sürdür: biten katman yeniden sorgulanmaz
+            got = json.loads(cf.read_text(encoding="utf-8"))
+            print(f"{name:13s} {len(got):6d} yıldız (önceki çalışmadan)", file=sys.stderr)
+        elif name in WHOLE_SKY:
+            t0 = time.time()
+            q = f"SELECT TOP {n} {COLS}\n{FROM}\nWHERE {where}"
+            try:
+                got = tap(q + "\nORDER BY g.random_index", retries=2)
+            except Exception:  # sıralama 60 s'yi aşarsa sırasız (arşivin kendi sırası)
+                got = tap(q)
+            print(f"{name:13s} {len(got):6d} yıldız, tüm gök ({time.time() - t0:.0f} s)", file=sys.stderr)
+        else:
+            # Gaia source_id'si yıldızın HEALPix (seviye 12, iç içe) pikselini taşır: source_id // 2**35.
+            # Seviye 5 pikseli p, source_id aralığı [p * 2**49, (p + 1) * 2**49) demek. Pikseller karıştırılıp
+            # her birinden en çok k yıldız alınır; böylece örnek tüm gökyüzüne yayılır.
+            pix = list(range(12 * 4 ** 5))
+            random.Random(1000 + i).shuffle(pix)
+            k = max(5, -(-n // 120))
+            got, used, t0 = [], 0, time.time()
 
-        def one(p):
-            q = (f"SELECT TOP {k} {COLS}\n{FROM}\nWHERE g.source_id BETWEEN {p << 49} AND {((p + 1) << 49) - 1}\n"
-                 f"AND {where}")
-            return tap(q)
+            def one(p):
+                q = (f"SELECT TOP {k} {COLS}\n{FROM}\nWHERE g.source_id BETWEEN {p << 49} AND {((p + 1) << 49) - 1}\n"
+                     f"AND {where}")
+                return tap(q)
 
-        with ThreadPoolExecutor(a.threads) as ex:
-            while len(got) < n and used < len(pix):
-                batch = pix[used:used + a.threads * 4]
-                used += len(batch)
-                for res in ex.map(one, batch):
-                    got.extend(res)
-        got = got[:n]
-        print(f"{name:13s} {len(got):6d} yıldız, {used} piksel ({time.time() - t0:.0f} s)", file=sys.stderr)
+            with ThreadPoolExecutor(a.threads) as ex:
+                while len(got) < n and used < len(pix):
+                    batch = pix[used:used + a.threads * 4]
+                    used += len(batch)
+                    for res in ex.map(one, batch):
+                        got.extend(res)
+            got = got[:n]
+            print(f"{name:13s} {len(got):6d} yıldız, {used} piksel ({time.time() - t0:.0f} s)", file=sys.stderr)
+        cf.write_text(json.dumps(got), encoding="utf-8")
         for r in got:
-            r = {kk: num(v) for kk, v in r.items()}
+            r = {kk: (v if kk == "source_id" else num(v)) for kk, v in r.items()}
             sid = str(r["source_id"])
             if sid in seen:
                 continue
