@@ -23,7 +23,7 @@ ASTRO_TR = [r"takımyıldız", r"gökada", r"galaksi", r"bulutsu", r"nebula", r"
             r"kara ?delik", r"pulsar", r"atarca", r"teleskop", r"gözlemevi", r"astronom", r"gökbilim", r"ışık yılı",
             r"parsek", r"kadir", r"tayf", r"güneş sistemi", r"asteroit", r"kuyruklu yıldız", r"meteor", r"yörünge",
             r"samanyolu", r"yıldız kümesi", r"beyaz cüce", r"kırmızı dev", r"anakol", r"ışınım", r"kızılötesi",
-            r"uzay teleskobu", r"nasa", r"esa", r"kuasar", r"kırmızıya kayma", r"güneş kütlesi", r"yıldız"]
+            r"uzay teleskobu", r"\bnasa\b", r"\besa\b", r"kuasar", r"kırmızıya kayma", r"güneş kütlesi", r"yıldız"]
 ASTRO_EN = [r"constellation", r"galax", r"nebula", r"exoplanet", r"planet", r"supernova", r"black hole", r"pulsar",
             r"telescope", r"observatory", r"astronom", r"light[- ]years?", r"parsecs?", r"apparent magnitude",
             r"spectral (type|class)", r"solar system", r"asteroid", r"comet", r"orbit", r"milky way",
@@ -97,7 +97,7 @@ def viki_en_astro(klasor, tarama, kelime_siniri):
             break
         if i and i % 500_000 == 0:
             print(f"  {i:,} madde tarandı, {y.belge:,} astronomi ({time.time() - t0:.0f} sn)", flush=True)
-        if not astro_mu(r["title"], r["text"], ASTRO_EN_RE, 5):
+        if not astro_mu(r["title"], r["text"], ASTRO_EN_RE, 4):
             continue
         t = viki_temizle(r["text"])
         if len(t) >= 300:
