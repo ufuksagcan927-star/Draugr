@@ -36,7 +36,7 @@ class Draugr:
 
     def _uret(self, onceki, sicaklik, n=200):
         ids = torch.tensor([onceki], device=self.cihaz)
-        with torch.autocast(self.cihaz, dtype=torch.bfloat16) if self.cihaz == "cuda" else torch.no_grad():
+        with torch.autocast(self.cihaz, dtype=torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16) if self.cihaz == "cuda" else torch.no_grad():
             out = self.model.uret(ids, n, sicaklik=sicaklik, dur=self.son)
         yeni = out[0, len(onceki):].tolist()
         if self.son in yeni:

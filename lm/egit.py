@@ -137,7 +137,7 @@ def main():
     model = GPT(ayar).to(cihaz)
     print(f"model {a.boy}: {model.parametre_sayisi() / 1e6:.1f} M parametre | adım başı {adim_token:,} parça "
           f"({a.batch}×{ayar.blok}×{birikim}) | {toplam_adim:,} adım = {toplam_adim * adim_token / 1e9:.2f} milyar parça")
-    bf16 = cihaz == "cuda" and torch.cuda.is_bf16_supported()
+    bf16 = cihaz == "cuda" and torch.cuda.get_device_capability()[0] >= 8  # T4 bf16yi yalnızca öykünür, yavaş
     tur = torch.bfloat16 if bf16 else torch.float16
     oto = torch.autocast(cihaz, dtype=tur) if cihaz == "cuda" else nullcontext()
     olcek = torch.amp.GradScaler(enabled=(cihaz == "cuda" and not bf16))
