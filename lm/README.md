@@ -24,7 +24,7 @@ Colab'da veri hazırlığı CPU çalışma zamanında yapılır (GPU birimi harc
 | `paketle.py` | Metni parça kimliklerine çevirir (`*.bin`); sohbetlerde yalnızca cevaplar öğrenilsin diye maske |
 | `model.py` | Küçük GPT (RoPE, RMSNorm, SwiGLU) |
 | `egit.py` | `on` (ön eğitim) ve `sohbet` aşamaları; kaynak karışımı `ortak.py`'de. Hızı ve kalan süreyi/birimi yazar |
-| `denetim.py` | Sayı dışı denetim: dil karışması, kapanmamış parantez, kartta olmayan konu, kartta olan şeye "yok" demek. Eğitim sohbetlerindeki 573 bin doğru cevapta hiç yanlış alarm vermez |
+| `denetim.py` | Sayı dışı denetim: dil karışması, kapanmamış parantez, kartta olmayan konu, kartta olan şeye "yok" demek. Eğitim sohbetlerindeki 573 bin doğru cevapta hiç yanlış alarm vermez. Selama ve yıldızla ilgisiz sorulara ("Türkiye'nin başkenti?") model çalıştırılmadan kısa, hazır bir cevap verir |
 | `sohbet.py` | Konuşma ve doğruluk ölçümü (hedef: uydurma sayısız cevap ≥ %97) |
 
 ## Sohbet biçimi

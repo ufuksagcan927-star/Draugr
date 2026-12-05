@@ -104,3 +104,33 @@ def sorunlar(cevap, soru, facts):
         if re.search(p, cevap) and (gerek & var):
             s.append("kartta olan bir şeye 'yok' dedi")
     return s
+
+
+# ---- Konu dışı sorular -------------------------------------------------------------------
+# Model yalnızca kart sohbeti gördü; "Merhaba" ya da "Türkiye'nin başkenti" gibi sorulara kartla
+# ilgisiz bir cümle döndürüyor. Bu yüzden soru yıldızla ilgili değilse model hiç çalıştırılmaz.
+SELAM = re.compile(r"^\W*(merhaba|selam|selamlar|günaydın|iyi (akşamlar|günler|geceler)|nasılsın|naber|kimsin|sen kimsin|"
+                   r"hello|hi|hey|good (morning|evening)|how are you|who are you)\b", re.I)
+YILDIZ = re.compile(
+    r"yıldız|kart|uzak|ışı|sıcak|derece|parla|kadir|büyük|yarıçap|kütle|ağır|yaş|metal|kimya|neyden|oluş|"
+    r"yaklaş|hız|\beşi\b|çift|değiş|takımyıldız|tayf|\btürü?\b|görebil|görün|görül|gökyüzü|çıplak göz|anlat|özetle|bahset|\badı\b|"
+    r"güneş|hangisi|nasıl bir|ne biliniyor|"
+    r"\bstar|\bcard|\bfar\b|distance|light|\bhot|temperature|bright|magnitude|\bbig|radius|mass|\bold\b|\bage\b|"
+    r"luminos|metal|made of|chemical|moving|velocity|companion|binary|variable|constellation|spectral|\btype|"
+    r"\bsee\b|naked eye|\bsky|tell me|describe|summar|called|\bsun\b|what kind|what is known", re.I)
+
+
+def konu_disi(soru):
+    """None: yıldız sorusu. Yoksa kullanıcıya gösterilecek hazır cevap."""
+    tr = dil(soru) == "tr"
+    if YILDIZ.search(soru):
+        return None
+    if SELAM.search(soru):
+        return ("Merhaba! Ben Draugr. Karttaki yıldızı anlatabilirim: uzaklığını, sıcaklığını, büyüklüğünü ya da "
+                "nasıl bir yıldız olduğunu sorabilirsin." if tr else
+                "Hello! I'm Draugr. I can tell you about the star on this card: ask how far away, how hot or how big "
+                "it is, or what kind of star it is.")
+    return ("Ben yalnızca bu yıldızın kartı hakkında konuşabiliyorum. Örneğin \"Ne kadar uzak?\" ya da "
+            "\"Bu nasıl bir yıldız?\" diye sorabilirsin." if tr else
+            "I can only talk about the star on this card. You could ask, for example, \"How far away is it?\" "
+            "or \"What kind of star is it?\"")
