@@ -157,7 +157,7 @@ def main():
         olcek.load_state_dict(d["olcek"])
         adim, gorulen_token, en_iyi = d["adim"], d["token"], d.get("en_iyi", en_iyi)
         rng.bit_generator.state = d["rng"]
-        torch.set_rng_state(d["torch_rng"])
+        torch.set_rng_state(d["torch_rng"].cpu())  # map_location GPU’ya taşısa da CPU tensörü olmalı
         print(f"KALDIĞI YERDEN DEVAM: adım {adim:,} / {toplam_adim:,} ({gorulen_token / 1e9:.2f} milyar parça)")
         if d.get("bitti"):
             print("Bu eğitim zaten bitmiş.")
