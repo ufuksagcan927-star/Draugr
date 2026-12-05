@@ -1,0 +1,123 @@
+"""Eğitilmiş Draugr ile konuşma ve doğruluk ölçümü.
+
+Her cevap data/verify.py'den geçirilir: cevapta kartta olmayan bir sayı varsa cevap atılır ve yeniden
+üretilir; birkaç denemede de geçmezse model "doğrulanmış bir cevap üretemedim" der. Yani kullanıcıya
+uydurma sayı hiç gösterilmez.
+
+    python lm/sohbet.py --model model_sohbet.pt --sp draugr_sp.model --olc out/sohbet/test.jsonl --n 500
+    python lm/sohbet.py --model model_sohbet.pt --sp draugr_sp.model --kart '{"teff":5772,...}' --soru "Ne kadar sıcak?"
+"""
+import argparse
+import json
+import os
+import random
+import re
+import sys
+
+import torch
+
+KOK = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, KOK)
+sys.path.insert(0, os.path.join(KOK, "..", "data"))
+from model import GPT, Ayar  # noqa: E402
+from ortak import CEVAP, KART, SON, SORU  # noqa: E402
+from verify import check_numbers  # noqa: E402
+
+
+class Draugr:
+    def __init__(self, model_yolu, sp_yolu, cihaz=None):
+        import sentencepiece as spm
+        self.cihaz = cihaz or ("cuda" if torch.cuda.is_available() else "cpu")
+        d = torch.load(model_yolu, map_location=self.cihaz, weights_only=False)
+        self.model = GPT(Ayar(**d["ayar"])).to(self.cihaz).eval()
+        self.model.load_state_dict(d["model"])
+        self.sp = spm.SentencePieceProcessor(model_file=sp_yolu)
+        self.son = self.sp.piece_to_id(SON)
+
+    def _uret(self, onceki, sicaklik, n=200):
+        ids = torch.tensor([onceki], device=self.cihaz)
+        with torch.autocast(self.cihaz, dtype=torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16) if self.cihaz == "cuda" else torch.no_grad():
+            out = self.model.uret(ids, n, sicaklik=sicaklik, dur=self.son)
+        yeni = out[0, len(onceki):].tolist()
+        if self.son in yeni:
+            yeni = yeni[: yeni.index(self.son)]
+        return self.sp.decode(yeni).strip()
+
+    def onek(self, kart, gecmis, soru):
+        ids = self.sp.encode(f"{KART}{kart}\n")
+        for q, c in gecmis:
+            ids += self.sp.encode(f"{SORU}{q}\n{CEVAP}") + self.sp.encode(f"{c}{SON}") + self.sp.encode("\n")
+        return ids + self.sp.encode(f"{SORU}{soru}\n{CEVAP}")
+
+    def cevapla(self, kart, soru, gecmis=(), deneme=4, sicaklik=0.0):
+        """kart: modelin gördüğü kart (JSON dizesi). Döner: (cevap, doğrulandı_mı, deneme_sayısı)."""
+        facts = json.loads(kart)
+        onek = self.onek(kart, gecmis, soru)
+        for i in range(deneme):
+            c = self._uret(onek, sicaklik if i == 0 else max(sicaklik, 0.7))
+            if not check_numbers(c, facts):
+                return c, True, i + 1
+        tr = bool(re.search(r"[çğıöşüÇĞİÖŞÜ]", soru))
+        return ("Bu soruya kartla doğrulanmış bir cevap üretemedim." if tr else
+                "I couldn't produce an answer that the card supports."), False, deneme
+
+
+def sayilar(t):
+    return set(re.findall(r"\d+(?:[.,]\d+)*", t))
+
+
+def olc(dr, yol, n, tohum=0):
+    satirlar = open(yol, encoding="utf-8").read().splitlines()
+    random.Random(tohum).shuffle(satirlar)
+    sonuc = {"soru": 0, "ilk_denemede_dogrulandi": 0, "dogrulandi": 0, "birebir": 0, "sayilar_tam": 0}
+    for line in satirlar[:n]:
+        r = json.loads(line)
+        gecmis = []
+        for m in r["mesajlar"]:
+            c, ok, k = dr.cevapla(r["kart"], m["soru"], gecmis)
+            sonuc["soru"] += 1
+            sonuc["dogrulandi"] += ok
+            sonuc["ilk_denemede_dogrulandi"] += ok and k == 1
+            sonuc["birebir"] += c.strip() == m["cevap"].strip()
+            sonuc["sayilar_tam"] += sayilar(m["cevap"]) <= sayilar(c)
+            gecmis.append((m["soru"], m["cevap"]))
+    s = sonuc["soru"]
+    print(f"{s} soru üzerinde:")
+    print(f"  uydurma sayısız cevap (ilk denemede): %{100 * sonuc['ilk_denemede_dogrulandi'] / s:.1f}")
+    print(f"  uydurma sayısız cevap (yeniden denemeyle): %{100 * sonuc['dogrulandi'] / s:.1f}")
+    print(f"  doğru sayıların hepsini veren cevap: %{100 * sonuc['sayilar_tam'] / s:.1f}")
+    print(f"  şablon cevapla birebir aynı: %{100 * sonuc['birebir'] / s:.1f}")
+    return sonuc
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--sp", required=True)
+    ap.add_argument("--olc", help="sohbet test.jsonl: doğruluk ölçümü")
+    ap.add_argument("--n", type=int, default=300)
+    ap.add_argument("--kart")
+    ap.add_argument("--soru")
+    a = ap.parse_args()
+    dr = Draugr(a.model, a.sp)
+    if a.olc:
+        olc(dr, a.olc, a.n)
+    elif a.kart:
+        if a.soru:
+            print(dr.cevapla(a.kart, a.soru)[0])
+            return
+        gecmis = []
+        while True:
+            try:
+                q = input("> ").strip()
+            except EOFError:
+                break
+            if not q:
+                break
+            c, _, _ = dr.cevapla(a.kart, q, gecmis)
+            print(c)
+            gecmis.append((q, c))
+
+
+if __name__ == "__main__":
+    main()
