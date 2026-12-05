@@ -42,7 +42,7 @@ python lm/onnx_aktar.py --model model/model_sohbet.pt --cikti out/onnx/draugr.on
 
 İki dosya yazılır: `draugr.onnx` (43 MB) ve `draugr_sozluk.json` (410 KB). ONNX modeli önbellekli (KV cache) ve
 ağırlıkları int8: bloklardaki matris çarpımları dinamik nicelemeyle, gömme tablosu satır başına ölçekle. Bağlı
-gömme dosyada bir kez saklanır. 30 test sorusunda int8 model PyTorch modeliyle 27 cevapta birebir aynı; denetimden
+gömme dosyada bir kez saklanır. 30 test sorusunda int8 model PyTorch modeliyle 28 cevapta birebir aynı; denetimden
 geçen cevap sayısı ikisinde de aynı (29). Site bu iki dosyayı LichSpec'in `web/models/` klasöründen yükler;
 sözlük, sayı denetimi (`verify.py`) ve konu süzgeci (`denetim.py`) orada JavaScript'e çevrildi (`web/js/draugr_lm.js`)
 ve Python'la aynı sonucu verdiği 8 bin metin ve 9,6 bin cevapta denendi.
