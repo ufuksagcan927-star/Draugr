@@ -2,7 +2,7 @@
 
 Şablon sürümün (`src/draugr.js`) yerine geçecek dil modeli. Hazır bir modelin ince ayarı değil: sözlüğü de
 ağırlıkları da burada sıfırdan eğitilir. README'deki dört kural geçerli; en önemlisi **hiçbir sayı uydurulmaz**:
-modelin her cevabı `data/verify.py`'den geçer, kartta olmayan bir sayı içeren cevap kullanıcıya gösterilmez.
+modelin her cevabı `data/verify.py`'den ve `lm/denetim.py`'den geçer: kartta olmayan bir sayı ya da konu, soruyla aynı dilde olmayan bir cümle veya yarım kalmış bir parantez içeren cevap kullanıcıya gösterilmez.
 
 ## Nerede ne çalışır
 
@@ -24,6 +24,7 @@ Colab'da veri hazırlığı CPU çalışma zamanında yapılır (GPU birimi harc
 | `paketle.py` | Metni parça kimliklerine çevirir (`*.bin`); sohbetlerde yalnızca cevaplar öğrenilsin diye maske |
 | `model.py` | Küçük GPT (RoPE, RMSNorm, SwiGLU) |
 | `egit.py` | `on` (ön eğitim) ve `sohbet` aşamaları; kaynak karışımı `ortak.py`'de. Hızı ve kalan süreyi/birimi yazar |
+| `denetim.py` | Sayı dışı denetim: dil karışması, kapanmamış parantez, kartta olmayan konu, kartta olan şeye "yok" demek. Eğitim sohbetlerindeki 573 bin doğru cevapta hiç yanlış alarm vermez |
 | `sohbet.py` | Konuşma ve doğruluk ölçümü (hedef: uydurma sayısız cevap ≥ %97) |
 
 ## Sohbet biçimi

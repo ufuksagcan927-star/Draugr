@@ -1,7 +1,8 @@
 """Eğitilmiş Draugr ile konuşma ve doğruluk ölçümü.
 
-Her cevap data/verify.py'den geçirilir: cevapta kartta olmayan bir sayı varsa cevap atılır ve yeniden
-üretilir; birkaç denemede de geçmezse model "doğrulanmış bir cevap üretemedim" der. Yani kullanıcıya
+Her cevap data/verify.py'den ve lm/denetim.py'den geçirilir: cevapta kartta olmayan bir sayı, kartta
+olmayan bir konu, soruyla aynı dilde olmayan bir cümle ya da kapanmamış bir parantez varsa cevap atılır ve
+yeniden üretilir; birkaç denemede de geçmezse model "doğrulanmış bir cevap üretemedim" der. Yani kullanıcıya
 uydurma sayı hiç gösterilmez.
 
     python lm/sohbet.py --model model_sohbet.pt --sp draugr_sp.model --olc out/sohbet/test.jsonl --n 500
@@ -22,6 +23,7 @@ sys.path.insert(0, os.path.join(KOK, "..", "data"))
 from model import GPT, Ayar  # noqa: E402
 from ortak import CEVAP, KART, SON, SORU  # noqa: E402
 from verify import check_numbers  # noqa: E402
+from denetim import dil, sorunlar  # noqa: E402
 
 
 class Draugr:
@@ -55,10 +57,9 @@ class Draugr:
         onek = self.onek(kart, gecmis, soru)
         for i in range(deneme):
             c = self._uret(onek, sicaklik if i == 0 else max(sicaklik, 0.7))
-            if not check_numbers(c, facts):
+            if not check_numbers(c, facts) and not sorunlar(c, soru, facts):
                 return c, True, i + 1
-        tr = bool(re.search(r"[çğıöşüÇĞİÖŞÜ]", soru))
-        return ("Bu soruya kartla doğrulanmış bir cevap üretemedim." if tr else
+        return ("Bu soruya kartla doğrulanmış bir cevap üretemedim." if dil(soru) == "tr" else
                 "I couldn't produce an answer that the card supports."), False, deneme
 
 
@@ -83,8 +84,8 @@ def olc(dr, yol, n, tohum=0):
             gecmis.append((m["soru"], m["cevap"]))
     s = sonuc["soru"]
     print(f"{s} soru üzerinde:")
-    print(f"  uydurma sayısız cevap (ilk denemede): %{100 * sonuc['ilk_denemede_dogrulandi'] / s:.1f}")
-    print(f"  uydurma sayısız cevap (yeniden denemeyle): %{100 * sonuc['dogrulandi'] / s:.1f}")
+    print(f"  uydurmasız cevap: sayı ve konu karta uygun, dil doğru (ilk denemede): %{100 * sonuc['ilk_denemede_dogrulandi'] / s:.1f}")
+    print(f"  uydurmasız cevap (yeniden denemeyle): %{100 * sonuc['dogrulandi'] / s:.1f}")
     print(f"  doğru sayıların hepsini veren cevap: %{100 * sonuc['sayilar_tam'] / s:.1f}")
     print(f"  şablon cevapla birebir aynı: %{100 * sonuc['birebir'] / s:.1f}")
     return sonuc
