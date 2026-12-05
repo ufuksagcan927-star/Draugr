@@ -64,7 +64,7 @@ def check_numbers(text, facts, template=""):
         ok = False
         for v in cands:
             v = abs(v)
-            if v < 10 and v == int(v):          # küçük tam sayılar ("2 yıldız", "3 kat") serbest
+            if v < 10 and v == int(v) and not re.search(r"[.,]\d+$", tok):  # küçük tam sayılar ("2 yıldız") serbest; "0.00" değil
                 ok = True
             # yazılan basamak sayısına göre yuvarlama payı: "22" → ±0,5, "0,45" → ±0,005
             m = re.search(r"[.,](\d{1,2})$", tok)
@@ -86,4 +86,6 @@ if __name__ == "__main__":
     assert check_numbers("Yaklaşık 427 ışık yılı uzakta, sıcaklığı 3.600 K.", f) == []
     assert check_numbers("About 427.5 light years away; 3,600 K.", f) == []
     assert check_numbers("Kütlesi 12,3 Güneş kütlesi.", f) == ["12,3"]
+    assert check_numbers("[M/H] = 0.00", f) == ["0.00"]
+    assert check_numbers("Gaia DR3, 2 yıldız", f) == []
     print("verify.py: tamam")
