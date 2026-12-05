@@ -4,14 +4,15 @@ OZEL = [KART, SORU, CEVAP, SON]
 
 # Ön eğitim kaynakları ve karışım ağırlıkları (bulunamayan kaynak atlanır, kalanlar yeniden ölçeklenir).
 ON_EGITIM_KARISIM = {
-    "web_tr": 0.42,          # FineWeb-2 Türkçe (ODC-By)
-    "wiki_tr": 0.25,         # Türkçe Vikipedi, astronomi dışı (CC BY-SA)
-    "wiki_tr_astro": 0.06,   # Türkçe Vikipedi, astronomi maddeleri
-    "wiki_en_astro": 0.08,   # İngilizce Vikipedi, astronomi maddeleri
-    "ek_en": 0.06,           # Antigravity'nin topladığı İngilizce astronomi (OpenStax, arXiv, NASA)
-    "ek_tr": 0.03,           # Antigravity'nin topladığı Türkçe astronomi
-    "sohbet": 0.10,          # yıldız kartı sohbetleri (ön eğitimde tüm metin öğrenilir)
+    "web_tr": 0.38,          # FineWeb-2 Türkçe (ODC-By)
+    "wiki_tr": 0.22,         # Türkçe Vikipedi, astronomi dışı (CC BY-SA)
+    "wiki_tr_astro": 0.05,   # Türkçe Vikipedi, astronomi maddeleri
+    "wiki_en_astro": 0.10,   # İngilizce Vikipedi, astronomi maddeleri
+    "ek_en": 0.12,           # Antigravity'nin topladığı İngilizce astronomi (OpenStax, arXiv, NASA, ESA, ESO…)
+    "ek_tr": 0.03,           # Antigravity'nin topladığı Türkçe astronomi (küçük; en çok 4 kez görülür)
+    "sohbet": 0.10,          # yıldız kartı sohbetleri, yarısı İngilizce (ön eğitimde tüm metin öğrenilir)
 }
+# Model Türkçe ve İngilizce konuşacak: ön eğitimin yaklaşık %27'si İngilizce.
 # Sohbet aşaması: çoğunlukla kart sohbetleri (yalnızca cevaplardan öğrenir), dil unutulmasın diye biraz genel metin.
 SOHBET_KARISIM = {"sohbet": 0.80, "web_tr": 0.08, "wiki_tr": 0.06, "wiki_tr_astro": 0.03, "wiki_en_astro": 0.03}
 
