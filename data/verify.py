@@ -23,7 +23,8 @@ def _parse(tok):
     return [float(t)]
 
 
-def numbers(text):
+def numbers(text, konum=False):
+    """[(yazılış, olası değerler)]; konum=True ise yazılışın başladığı yer de döner."""
     out = []
     for m in NUM.finditer(text):
         try:
@@ -31,7 +32,7 @@ def numbers(text):
             # "%46" / "46%": oran olarak da (0,46) bakılır
             if "%" in text[max(0, m.start() - 2):m.start()] + text[m.end():m.end() + 2]:
                 vals += [x / 100 for x in vals]
-            out.append((m.group(), vals))
+            out.append((m.group(), vals, m.start()) if konum else (m.group(), vals))
         except ValueError:
             pass
     return out
@@ -60,11 +61,14 @@ def check_numbers(text, facts, template=""):
     known = set(_walk(facts)) | set(_walk(template))
     known |= {abs(v) for v in known}
     bad = []
-    for tok, cands in numbers(text):
+    for tok, cands, bas in numbers(text, konum=True):
         ok = False
+        # Ad parçası olan küçük sayılar ("Gaia DR3", "M2") serbest. Tek başına duran küçük sayılar
+        # ("~%5", "3 kat", "0.00") ise ölçüm gibi okunur, girdide olmalıdır.
+        ad_parcasi = bas > 0 and text[bas - 1].isalpha()
         for v in cands:
             v = abs(v)
-            if v < 10 and v == int(v) and not re.search(r"[.,]\d+$", tok):  # küçük tam sayılar ("2 yıldız") serbest; "0.00" değil
+            if ad_parcasi and v < 10 and v == int(v):
                 ok = True
             # yazılan basamak sayısına göre yuvarlama payı: "22" → ±0,5, "0,45" → ±0,005
             m = re.search(r"[.,](\d{1,2})$", tok)
@@ -87,5 +91,7 @@ if __name__ == "__main__":
     assert check_numbers("About 427.5 light years away; 3,600 K.", f) == []
     assert check_numbers("Kütlesi 12,3 Güneş kütlesi.", f) == ["12,3"]
     assert check_numbers("[M/H] = 0.00", f) == ["0.00"]
-    assert check_numbers("Gaia DR3, 2 yıldız", f) == []
+    assert check_numbers("Gaia DR3 fotometri", f) == []
+    assert check_numbers("Güneş'in yalnızca ~%5'i kadar ışık", f) == ["5"]
+    assert check_numbers("3 kat büyük", f) == ["3"]
     print("verify.py: tamam")
