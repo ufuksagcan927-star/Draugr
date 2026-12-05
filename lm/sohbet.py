@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(KOK, "..", "data"))
 from model import GPT, Ayar  # noqa: E402
 from ortak import CEVAP, KART, SON, SORU  # noqa: E402
 from verify import check_numbers  # noqa: E402
-from denetim import dil, sorunlar  # noqa: E402
+from denetim import dil, konu_disi, sorunlar  # noqa: E402
 
 
 class Draugr:
@@ -54,6 +54,9 @@ class Draugr:
     def cevapla(self, kart, soru, gecmis=(), deneme=4, sicaklik=0.0):
         """kart: modelin gördüğü kart (JSON dizesi). Döner: (cevap, doğrulandı_mı, deneme_sayısı)."""
         facts = json.loads(kart)
+        hazir = konu_disi(soru)
+        if hazir:  # selam ya da yıldızla ilgisiz soru: model çalıştırılmaz
+            return hazir, True, 0
         onek = self.onek(kart, gecmis, soru)
         for i in range(deneme):
             c = self._uret(onek, sicaklik if i == 0 else max(sicaklik, 0.7))
