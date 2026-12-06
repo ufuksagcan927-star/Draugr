@@ -77,7 +77,9 @@ def pg_uret(facts, rng):
     pg["feh"] = round(mh + rng.gauss(0, 0.066), 2)
     pg["feh_e"] = round(rng.uniform(0.04, 0.15), 2)
     alfa = max(0.0, -0.3 * pg["feh"]) if pg["feh"] < 0 else 0.0
-    for el in rng.sample(sorted(PG_ELEMENT), rng.randint(2, 6)):
+    # Site (LichSpec PR 18) 20 elementin hepsini yazar; eğitimde hem tam liste hem kısa listeler görülsün
+    n_el = len(PG_ELEMENT) if rng.random() < 0.5 else rng.randint(2, 8)
+    for el in sorted(rng.sample(sorted(PG_ELEMENT), n_el), key=list(PG_ELEMENT).index):
         s = PG_ELEMENT[el]
         taban = alfa if el in ("mg", "si", "ca", "ti", "o") else 0.0
         pg[f"{el}_fe"] = round(taban + rng.gauss(0, 0.08), 2)
