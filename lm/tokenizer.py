@@ -17,7 +17,7 @@ from ortak import OZEL  # noqa: E402
 
 # Örneklemde kaynak başına üst sınır (karakter). Türkçe ağırlıklı, astronomi ve kartlar iyi temsil edilsin.
 PAY = {"web_tr": 350e6, "wiki_tr": 250e6, "wiki_tr_astro": 60e6, "wiki_en_astro": 120e6,
-       "ek_en": 60e6, "ek_tr": 40e6, "sohbet": 60e6}
+       "ek_en": 60e6, "ek_tr": 40e6, "web_en_astro": 80e6, "web_tr_astro": 60e6, "sohbet": 60e6}
 
 
 def satirlar(yol, sinir, rng, oran=1.0):
