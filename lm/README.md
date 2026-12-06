@@ -20,10 +20,12 @@ Colab'da veri hazırlığı CPU çalışma zamanında yapılır (GPU birimi harc
 |---|---|
 | `derlem.py` | Türkçe Vikipedi (CC BY-SA), FineWeb-2 Türkçe web metni (ODC-By), İngilizce Vikipedi'nin astronomi maddeleri ve Drive'daki `Draugr/ham/ek/` (Antigravity'nin topladığı OpenStax, arXiv, NASA… metinleri) |
 | `sohbet_verisi.py` | Temizlenmiş yıldız kartlarından (`veri/kartlar/`, 49 bin kart) Türkçe + İngilizce sohbetler: "Bu yıldızı anlat", "Ne kadar uzak?", "Kaç yaşında?"… Cevaplar şablon anlatımın doğrulanmış cümleleri; kartta olmayan bir şey sorulursa "kartta yok". 267 bin eğitim sohbeti, hepsi verify.py'den geçer |
+| `tahmin_kartlari.py` | LichSpec modellerinin tahminleri için kart alanları ve TR/EN şablon cümleleri. Poltergeist yıldız kartına `pg` alanı yazar: sıcaklık, log g, [Fe/H] ve element oranları, hata paylarıyla. Phobetor görüntüde bulduğu cisim için ayrı kart yazar: tür, eminlik, kırmızıya kayma, kütle, yıldız oluşumu, boyut, biçim. Eğitim verisindeki tahmin değerleri gerçekçi dağılımlardan üretilir, çünkü Draugr sayıyı karttan okur ve yalnızca anlatmayı öğrenir. Gerçek değerleri site yazar |
 | `tokenizer.py` | 32 bin parçalık SentencePiece BPE; rakamlar tek tek, sohbet işaretleri tek parça |
 | `paketle.py` | Metni parça kimliklerine çevirir (`*.bin`); sohbetlerde yalnızca cevaplar öğrenilsin diye maske |
 | `model.py` | Küçük GPT (RoPE, RMSNorm, SwiGLU) |
 | `egit.py` | `on` (ön eğitim) ve `sohbet` aşamaları; kaynak karışımı `ortak.py`'de. Hızı ve kalan süreyi/birimi yazar |
+| `colab/draugr_sohbet_yenile.ipynb` | Yalnızca sohbet aşamasını yeni veriyle yeniden eğitir: Poltergeist ve Phobetor kartları, selam, konu dışı ve "kart söylemiyor" soruları, farklı soru kalıpları. L4'te yaklaşık 45 dakika sürer |
 | `denetim.py` | Sayı dışı denetim: dil karışması, kapanmamış parantez, kartta olmayan konu, kartta olan şeye "yok" demek. Eğitim sohbetlerindeki 573 bin doğru cevapta hiç yanlış alarm vermez. Selama ve yıldızla ilgisiz sorulara ("Türkiye'nin başkenti?") model çalıştırılmadan kısa, hazır bir cevap verir |
 | `sohbet.py` | Konuşma ve doğruluk ölçümü (hedef: uydurma sayısız cevap ≥ %97) |
 | `onnx_aktar.py` | Tarayıcı için ONNX (önbellekli, int8, 43 MB) ve JSON sözlük; LichSpec sitesi bunlarla çalışır |

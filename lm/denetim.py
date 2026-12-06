@@ -11,16 +11,20 @@ verify.py yalnızca sayılara bakar. Bu modül cevaptaki şunları da denetler:
 """
 import re
 
-KIMYA = {"mh", "mh_s", "fem", "alpha", "ca", "si", "ti", "mg"}
+KIMYA = {"mh", "mh_s", "fem", "alpha", "ca", "si", "ti", "mg", "feh"} | {
+    f"{e}_fe" for e in ("ni", "cr", "ti", "si", "mn", "ca", "v", "co", "sc", "mg", "na", "c", "cu", "k", "y", "n",
+                        "zn", "al", "ba", "o")}  # son ikisi: Poltergeist tahmini (kartta "pg" altında)
 
 # (ad, cevapta arandığı kalıp, kartta en az biri bulunması gereken anahtarlar)
 KONULAR = [
     ("takimyildiz", r"takımyıldızında|constellation [A-Z]", {"con"}),
     ("kimya", r"\[M/H\]|\[[A-Z][a-z]?/Fe\]|metal|Kimyasal yapı|element oranları|Chemical make-up|element ratios", KIMYA),
     ("evrim", r"FLAME|evrim modeli \(|evolution model \(", {"lumf", "mass", "age"}),
-    ("kutle", r"Güneş kütlesi|solar mass", {"mass"}),
-    ("yas", r"milyar yıllık|billion years", {"age"}),
-    ("yaricap", r"yarıçapı|radius", {"rad"}),
+    ("kutle", r"Güneş kütlesi|solar mass", {"mass", "kutle_milyar", "sfr"}),
+    ("yas", r"milyar yıllık bir yaş|age of about", {"age"}),
+    ("yaricap", r"yarıçapı|radius", {"rad", "yaricap_yaysn"}),
+    ("poltergeist", r"Poltergeist", {"pg"}),
+    ("phobetor", r"Phobetor", {"kaynak"}),
     ("hiz", r"yaklaşıyor|uzaklaşıyor|approaching us|moving away from us|km/s", {"rv"}),
     ("es", r"RUWE|eşi olabilir|unseen companion", {"ruwe"}),
     ("degisken", r"parlaklığında değişim|changes in this star's brightness", {"var"}),
@@ -39,12 +43,21 @@ YOKLAR = [
     (r"değişen yıldız işareti yok|does not flag it as a variable", {"var"}),
     (r"takımyıldızı yazmıyor|does not give this star's constellation", {"con"}),
     (r"eşe işaret eden bir bulgu yok|points to an unseen companion", set()),
+    (r"kartta Poltergeist tahmini yok|no Poltergeist estimate", {"pg"}),
+    (r"kart bunu söylemiyor|the card doesn't say", set()),
+    (r"uzaklık tahmini yok|no distance estimate", {"z"}),
+    (r"kütle tahmini yok|no mass estimate", {"kutle_milyar"}),
 ]
 
 EN = {"the", "is", "its", "it", "you", "are", "about", "as", "in", "of", "and", "this", "than", "times",
-      "star", "light", "years", "sun's", "looking", "gives", "card", "has", "no", "does", "not", "away", "rich"}
+      "star", "light", "years", "sun's", "looking", "gives", "card", "has", "no", "does", "not", "away", "rich",
+      "how", "what", "what's", "which", "why", "who", "do", "can", "much", "many", "far", "hot", "big", "old",
+      "temperature", "distance", "size", "brightness", "colour", "color", "metallicity", "tell", "me", "hello", "hi",
+      "hey", "good", "evening", "morning", "describe", "summarise", "give", "write", "recommend", "joke", "weather"}
 TR = {"bu", "bir", "ve", "yok", "kartta", "yıldız", "yıldızın", "yaklaşık", "uzakta", "katı", "göre",
-      "ne", "kaç", "mı", "mi", "mu", "mü", "kadar", "nasıl", "hangi", "var", "yıldızı", "neyden", "çift"}
+      "ne", "kaç", "mı", "mi", "mu", "mü", "kadar", "nasıl", "hangi", "var", "yıldızı", "neyden", "çift",
+      "uzak", "uzaklığı", "sıcak", "sıcaklığı", "adı", "rengi", "boyutu", "anlat", "merhaba", "selam", "neden",
+      "parlak", "parsek", "kelvin", "renk", "biçimi", "bunlar", "kesin"}
 TR_HARF = re.compile(r"[çğıöşüÇĞİÖŞÜ]")
 TR_OZEL = re.compile(r"[ğışĞİŞ]")  # ö, ü, ç yabancı yıldız adlarında da geçer (Boötes)
 
@@ -112,12 +125,18 @@ def sorunlar(cevap, soru, facts):
 SELAM = re.compile(r"^\W*(merhaba|selam|selamlar|günaydın|iyi (akşamlar|günler|geceler)|nasılsın|naber|kimsin|sen kimsin|"
                    r"hello|hi|hey|good (morning|evening)|how are you|who are you)\b", re.I)
 YILDIZ = re.compile(
-    r"yıldız|kart|uzak|ışı|sıcak|derece|parla|kadir|büyük|yarıçap|kütle|ağır|yaş|metal|kimya|neyden|oluş|"
-    r"yaklaş|hız|\beşi\b|çift|değiş|takımyıldız|tayf|\btürü?\b|görebil|görün|görül|gökyüzü|çıplak göz|anlat|özetle|bahset|\badı\b|"
-    r"güneş|hangisi|nasıl bir|ne biliniyor|"
-    r"\bstar|\bcard|\bfar\b|distance|light|\bhot|temperature|bright|magnitude|\bbig|radius|mass|\bold\b|\bage\b|"
-    r"luminos|metal|made of|chemical|moving|velocity|companion|binary|variable|constellation|spectral|\btype|"
-    r"\bsee\b|naked eye|\bsky|tell me|describe|summar|called|\bsun\b|what kind|what is known", re.I)
+    r"yıldız|kart|uzak|ışı|sıcak|derece|kelvin|parla|kadir|büyük|boyut|yarıçap|kütle|ağır|yaş|metal|kimya|neyden|oluş|"
+    r"yaklaş|hız|\beşi\b|çift|değiş|takımyıldız|tayf|\btürü?\b|görebil|görün|görül|gökyüzü|çıplak göz|"
+    r"^\W*anlat\b|, anlat|(yıldızı|cismi|bunu|kartı) anlat|özetle|bahset|\badı\b|adını|isim|güneş|nasıl bir|"
+    r"ne biliniyor|^\W*(bu|bu cisim) ne\b|^\W*ne bu\b|içinde ne|parsek|rengi|"
+    r"gezegen|patla|renk|kırmızı|mavi|teleskop|gitmek|ulaş|kara delik|galaksi|kuasar|bulutsu|küme|sarmal|cisim|"
+    r"nesne|poltergeist|phobetor|çekim|log g|ölçüm|tahmin|kesin|biçim|şekl|sonunda ne|"
+    r"\bstar|\bcard|\bfar\b|distance|light|\bhot|temperature|bright|magnitude|\bbig|size|radius|mass|\bold\b|"
+    r"\bage\b|luminos|metal|made of|chemical|moving|velocity|companion|binary|variable|constellation|spectral|\btype|"
+    r"\bsee\b|naked eye|visible|\bsky|describe|summar|called|named|\bname\b|tell me about|tell me more|tell me what|"
+    r"\bsun\b|what kind|what is known|^\W*what is this|what's in it|parsec|planet|explode|colou?r|telescope|"
+    r"\blife\b|black hole|galax|quasar|nebula|cluster|spiral|object|spectrum|gravity|estimate|measured|values|"
+    r"numbers|shape|look like|\bform|get there|redshift|kırmızıya kay|travel|what will happen|become", re.I)
 
 
 def konu_disi(soru):
