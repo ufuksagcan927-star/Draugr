@@ -9,6 +9,7 @@ modelin her cevabı `data/verify.py`'den ve `lm/denetim.py`'den geçer: kartta o
 | Ne | Nerede | Not defteri |
 |---|---|---|
 | Bedava deneme: küçük derlem, 23M'lik `mini` model, hız ölçümü | **Kaggle** (T4, bedava) | [`kaggle/draugr_deneme.ipynb`](kaggle/draugr_deneme.ipynb) |
+| Web'den astronomi metni toplama (fastText süzgeci), isteğe bağlı, gerçek eğitimden önce | **Colab, CPU** | [`colab/draugr_fasttext_veri.ipynb`](colab/draugr_fasttext_veri.ipynb) |
 | Gerçek eğitim: 42M'lik `kucuk` (ya da 110M'lik `orta`) | **Colab Pro, A100** | [`colab/draugr_sifirdan.ipynb`](colab/draugr_sifirdan.ipynb) |
 
 Colab'da veri hazırlığı CPU çalışma zamanında yapılır (GPU birimi harcamaz), eğitim A100'de. Her şey Drive'daki
@@ -19,6 +20,7 @@ Colab'da veri hazırlığı CPU çalışma zamanında yapılır (GPU birimi harc
 | Betik | Ne yapar |
 |---|---|
 | `derlem.py` | Türkçe Vikipedi (CC BY-SA), FineWeb-2 Türkçe web metni (ODC-By), İngilizce Vikipedi'nin astronomi maddeleri ve Drive'daki `Draugr/ham/ek/` (Antigravity'nin topladığı OpenStax, arXiv, NASA… metinleri) |
+| `fasttext_suz.py` | FineWeb-Edu (İngilizce) ve FineWeb-2 (Türkçe) web derlemlerinden astronomi sayfalarını **fastText sınıflandırıcıyla** seçer (DCLM / FineWeb-Edu yöntemi). Pozitifler Vikipedi'nin astronomi maddeleri ve ek metinler; negatifler astronomi dışı Vikipedi, rastgele web, "futbol yıldızı" gibi zor örnekler ve astroloji. Kaldığı yerden sürer; MinHash ile tekilleştirir, Vikipedi kopyalarını atar. Çıktı `web_en_astro`, `web_tr_astro`. Colab: [`colab/draugr_fasttext_veri.ipynb`](colab/draugr_fasttext_veri.ipynb) (CPU) |
 | `sohbet_verisi.py` | Temizlenmiş yıldız kartlarından (`veri/kartlar/`, 49 bin kart) Türkçe + İngilizce sohbetler: "Bu yıldızı anlat", "Ne kadar uzak?", "Kaç yaşında?"… Cevaplar şablon anlatımın doğrulanmış cümleleri; kartta olmayan bir şey sorulursa "kartta yok". 267 bin eğitim sohbeti, hepsi verify.py'den geçer |
 | `tahmin_kartlari.py` | LichSpec modellerinin tahminleri için kart alanları ve TR/EN şablon cümleleri. Poltergeist yıldız kartına `pg` alanı yazar: sıcaklık, log g, [Fe/H] ve element oranları, hata paylarıyla. Phobetor görüntüde bulduğu cisim için ayrı kart yazar: tür, eminlik, kırmızıya kayma, kütle, yıldız oluşumu, boyut, biçim. Eğitim verisindeki tahmin değerleri gerçekçi dağılımlardan üretilir, çünkü Draugr sayıyı karttan okur ve yalnızca anlatmayı öğrenir. Gerçek değerleri site yazar |
 | `tokenizer.py` | 32 bin parçalık SentencePiece BPE; rakamlar tek tek, sohbet işaretleri tek parça |
