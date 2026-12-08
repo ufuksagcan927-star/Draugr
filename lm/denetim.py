@@ -151,7 +151,7 @@ YILDIZ = re.compile(
     r"zamandır|been around|alone|partner|bulurum|find it|\bz\b|girsek|girersek|gitsek|yanına|uçsak|\bfl[yew]+\b|"
     r"close to|which one is this|what is this|what is it\b|image|görüntü|resim|speed|kara deli|distant|\bturn|inside|"
     r"\bboyu|güven|trust|gidebil|\bad\b|\bend\b|\bbu\b.*\bne\b|doğru mu geliyor|uzay aracı|varırız|gökte|yer kaplı|keşif|yörünge|içinden|yanıp sön|ilişkili|related|"
-    r"periyod|orbit", re.I)
+    r"periyod|orbit|element|\boran|bolluğ|abundanc|ratios?\b|nikel|nickel", re.I)
 
 
 # Sohbetin ortasında gelen kısa ara sorular ("Neden?", "Bu çok mu?", "Teşekkürler"): önceki cevaba bağlıdır, kendi

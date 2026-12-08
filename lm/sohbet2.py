@@ -209,6 +209,10 @@ CEKIRDEK = {
            ["Who named it?", "Where does the name come from?", "What does its name mean?", "Who discovered it?"]),
     "icine": (["İçine girersek ne olur?", "Yanına gitsek ne olur?", "İçinden geçebilir miyiz?"],
               ["What would happen if we went inside?", "What would happen if we flew close to it?", "Could we fly through it?"]),
+    "elementler": (["Tüm element oranlarını söyler misin?", "Element oranları tek tek ne?", "Hangi elementler ölçülmüş?",
+                    "Bütün elementleri sayar mısın?", "Element ayrıntısını verir misin?"],
+                   ["Can you list all the element ratios?", "What are the element ratios one by one?", "Which elements were measured?",
+                    "Can you give me all the elements?", "Give me the element details."]),
     "kuasar_kd": (["İçinde kara delik var mı?", "Merkezinde kara delik var mı?"], ["Is there a black hole in it?", "Does it have a black hole at the centre?"]),
 }
 # Takip sorusunda kısa biçim: "Peki ya {kısa}?"
@@ -221,7 +225,7 @@ KISA = {
     "gercek_boyut": ("gerçek boyutu", "actual size"), "uyeler": ("üye sayısı", "number of stars"),
     "radyo": ("radyo akısı", "radio flux"), "manyetik": ("manyetik alanı", "magnetic field"),
     "dönme": ("dönme hızı", "spin"), "yoldas": ("yoldaşı", "companion"), "kirmizi_kayma": ("kırmızıya kayması", "redshift"),
-    "gezegen": ("gezegenleri", "planets"), "son": ("sonu", "fate"), "isik_yolu": ("ışığının yaşı", "light's age"),
+    "gezegen": ("gezegenleri", "planets"), "elementler": ("tüm element oranları", "full element ratios"), "son": ("sonu", "fate"), "isik_yolu": ("ışığının yaşı", "light's age"),
     "yildiz_olusumu": ("yıldız oluşumu", "star formation"), "bicim": ("biçimi", "shape"), "es": ("eşi", "companion"),
 }
 TAKIP = (["Peki ya {k}?", "Ya {k}?", "{K} ne peki?", "Peki {k} ne kadar?", "Bir de {k}?", "{K}?", "Peki {k}?"],
@@ -335,7 +339,13 @@ def bilgi_topla(kart, tur):
         cs = SV.cumleler(kart, DS.konular)
     var = {}
     for konular, tr, en in cs:
-        tr, en = element_ozeti(bagimsiz(tr), 0), element_ozeti(bagimsiz(en), 1)
+        tr, en = bagimsiz(tr), bagimsiz(en)
+        if len([m for m in ORAN.finditer(tr) if m.group(1) in ELEMENT]) >= ELEMENT_OZET_EN_AZ:
+            ilk = "elementler" not in var
+            var.setdefault("elementler", ([], []))
+            var["elementler"][0].append(element_ozeti(tr, 0, tam=True, on=ilk))
+            var["elementler"][1].append(element_ozeti(en, 1, tam=True, on=ilk))
+        tr, en = element_ozeti(tr, 0), element_ozeti(en, 1)
         for k in konular:
             var.setdefault(k, ([], []))
             var[k][0].append(tr)
@@ -357,21 +367,39 @@ ELEMENT = {"Ni": ("nikel", "nickel"), "Cr": ("krom", "chromium"), "Ti": ("titany
            "Zn": ("çinko", "zinc"), "Al": ("alüminyum", "aluminium"), "Ba": ("baryum", "barium"), "O": ("oksijen", "oxygen")}
 
 
-def element_ozeti(cumle, d):
-    """Element oranları listesinin sonuna sayısız, sade bir "yani…" özeti (UFUK: listeyi kimse anlamaz)."""
-    oran = [(e, float(v.replace(",", "."))) for e, v in re.findall(r"\[([A-Z][a-z]?)/Fe\] = (-?\d+[.,]\d+)", cumle) if e in ELEMENT]
-    if len(oran) < 2:
+ORAN = re.compile(r"\[([A-Z][a-z]?)/Fe\] = (-?\d+[.,]\d+)(?: ± \d+[.,]\d+)?")
+
+
+ELEMENT_OZET_EN_AZ = 5    # daha kısa listeler (Gaia RVS: 1-3 element) olduğu gibi kalır
+
+
+def element_ozeti(cumle, d, tam=False, on=True):
+    """Element oranları listesi (UFUK: listeyi kimse anlamaz, cevaplar da çok uzuyordu).
+
+    tam=False: listenin yerine sade bir özet ve yalnızca en belirgin iki farkın değeri; tüm liste "elementler" konusunda.
+    tam=True: özet + "0, tam Güneş'teki gibi demek" açıklamasıyla tüm liste (yalnızca istenince)."""
+    esler = [m for m in ORAN.finditer(cumle) if m.group(1) in ELEMENT]
+    if len(esler) < ELEMENT_OZET_EN_AZ:
         return cumle
+    bas = cumle[:esler[0].start()].rstrip()
+    son = cumle[esler[-1].end():]
+    oran = [(m.group(1), float(m.group(2).replace(",", ".")), m.group(0)) for m in esler]
     farkli = sorted((x for x in oran if abs(x[1]) >= 0.15), key=lambda x: -abs(x[1]))[:2]
+    if tam:
+        return (L(d, "Ayrıntı (0, tam Güneş'teki gibi demek): ", "In detail (0 means exactly like the Sun): ") if on else "") + cumle
     if not farkli:
-        return L(d, "Elementlere bakınca: oranları Güneş'tekine çok yakın. Ayrıntı (0, tam Güneş'teki gibi demek): ",
-                 "Element by element: their proportions are very close to the Sun's. Details (0 means exactly like the Sun): ") + cumle
-    parca = []
-    for e, v in farkli:
-        yon = L(d, "Güneş'tekinden fazla", "more than in the Sun") if v > 0 else L(d, "Güneş'tekinden az", "less than in the Sun")
-        parca.append(f"{ELEMENT[e][d]} ({yon})")
-    return L(d, f"Elementlere bakınca: çoğu Güneş'teki oranda; en belirgin fark {' ve '.join(parca)}. Ayrıntı (0, tam Güneş'teki gibi demek): ",
-             f"Element by element: most are in the Sun's proportions; the clearest difference is {' and '.join(parca)}. Details (0 means exactly like the Sun): ") + cumle
+        ozet = L(d, "hepsinin oranı Güneş'tekine çok yakın", "all of them are in proportions very close to the Sun's")
+    else:
+        parca = []
+        for e, v, ham in farkli:
+            yon = L(d, "Güneş'tekinden fazla", "more than in the Sun") if v > 0 else L(d, "Güneş'tekinden az", "less than in the Sun")
+            parca.append(f"{ELEMENT[e][d]} ({yon}, {ham})")
+        ozet = L(d, f"çoğu Güneş'teki oranda; en belirgin fark {' ve '.join(parca)}",
+                 f"most are in the Sun's proportions; the clearest difference is {' and '.join(parca)}")
+    # baştaki "…element oranları:" kalıbı korunur (kimya denetimi ve kaynak bilgisi için)
+    bas = bas[:-1] if bas.endswith(":") else bas
+    son = son if son.strip() not in ("", ".") else "."
+    return f"{bas}: {ozet}{son}"
 
 
 def T(var, k, d):
@@ -985,7 +1013,8 @@ def sohbetler(kart, tur, rng, n_sohbet):
         anlatim = [kart["narration_tr"], kart["narration_en"]]
         a = DS.ANLAT.get(tur, DS.GENEL_ANLAT)
         anlat_q = (a[0] + DS.GENEL_ANLAT[0][:2], a[1] + DS.GENEL_ANLAT[1][:2])
-    anlatim = ["\n".join(bagimsiz(x) for x in a.split("\n")) for a in anlatim]
+    # anlatımda da element listeleri kısa özet olarak (tümü "elementler" sorusuyla)
+    anlatim = ["\n".join(element_ozeti(bagimsiz(x), d) for x in a.split("\n")) for d, a in enumerate(anlatim)]
 
     # Cevap verilebilir konular
     cevap = {}
@@ -1102,7 +1131,8 @@ def tek_sohbet(rng, d, tur, f, var, cevap, eksik, zc, anlatim, anlat_q, nesne):
         if son_konu and k in KISA and rng.random() < 0.35:
             q = takip_sorusu(rng, k, d)
             a = cesitle(k, tur, f, d, rng, a)
-        elif havuz and k not in GENEL and rng.random() < 0.10 and havuz[-1] in KISA and cevap[havuz[-1]][d]:
+        elif havuz and k not in GENEL and rng.random() < 0.10 and havuz[-1] in KISA and cevap[havuz[-1]][d] \
+                and "elementler" not in (k, havuz[-1]):     # tüm liste başka bir cevaba eklenip uzamasın
             k2 = havuz.pop()
             q = soru(rng, k, d, nesne, cerceve=False, tur=tur).rstrip("?.!") + L(d, "? Bir de ", "? And its ") + KISA[k2][d] + "?"
             a = a + " " + cevap[k2][d]
