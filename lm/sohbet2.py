@@ -71,9 +71,17 @@ def say(x, d, n=3):
         if abs(x) >= esik:
             v = anlamli(x / esik, n)
             nd = max(0, n - 1 - int(math.floor(math.log10(abs(v)))))
-            return f"{sayi(v, nd, dil(d))} {L(d, tr, en)}"
+            t = sayi(v, nd, dil(d))
+            ayr = "," if d == 0 else "."
+            if ayr in t:
+                t = t.rstrip("0").rstrip(ayr)
+            return f"{t} {L(d, tr, en)}"
     nd = max(0, n - 1 - int(math.floor(math.log10(abs(x))))) if x else 0
-    return sayi(x, nd, dil(d))
+    t = sayi(x, nd, dil(d))
+    ayr = "," if d == 0 else "."
+    if ayr in t:                          # "4,60" → "4,6", "1,00" → "1"
+        t = t.rstrip("0").rstrip(ayr)
+    return t
 
 
 def bagimsiz(c):
@@ -551,7 +559,7 @@ def aciklama(konu, tur, f, var):
                 "Light from a distant object takes time to reach us, so looking far away means looking back in time.")
     if konu == "uzaklik":
         if tur == "yildiz" and f.get("plx"):
-            kaynak = ("Gaia", "Gaia") if f.get("origin") == "gaia_dr3" else ("Hipparcos", "Hipparcos")
+            kaynak = ("Hipparcos", "Hipparcos") if f.get("v") is not None and f.get("hip") else ("Gaia", "Gaia")
             return (f"Paralaksla: Dünya Güneş'in çevresinde dolanırken yakın yıldızlar uzak arka plana göre çok az yer değiştirir. Bu kaymanın açısı ne kadar küçükse yıldız o kadar uzaktır. {kaynak[0]} bu yıldızın paralaksını {sayi(f['plx'], 2, 'tr')} mili yay saniyesi ölçtü.",
                     f"By parallax: as the Earth orbits the Sun, nearby stars shift very slightly against the distant background. The smaller that shift, the farther away the star. {kaynak[1]} measured this star's parallax as {sayi(f['plx'], 2, 'en')} milliarcseconds.")
         ds = f.get("ds") or f.get("dk")
@@ -668,9 +676,9 @@ def karsilastir(konu, tur, f, d):
         return None
     s = lambda x, n=3: say(x, d, n)  # noqa: E731
     if konu == "yaricap" and tur == "yildiz":
-        b = ("büyük", "bigger") if v > 1.05 else ("küçük", "smaller") if v < 0.95 else ("aşağı yukarı aynı", "about the same")
-        return L(d, f"Güneş'in yarıçapının yaklaşık {s(v)} katı, yani Güneş'ten {b[0]}. Karşılaştırma için gökyüzünün en parlak yıldızı Sirius'un yarıçapı Güneş'in yaklaşık 1,7 katı.",
-                 f"About {s(v)} times the Sun's radius, so it is {b[1]} than the Sun. For comparison, Sirius, the brightest star in the sky, is about 1.7 times the Sun's radius.")
+        b = ("Güneş'ten büyük", "bigger") if v > 1.05 else ("Güneş'ten küçük", "smaller") if v < 0.95 else ("Güneş'le aşağı yukarı aynı boyda", "about the same size")
+        return L(d, f"Güneş'in yarıçapının yaklaşık {s(v)} katı, yani {b[0]}. Karşılaştırma için gökyüzünün en parlak yıldızı Sirius'un yarıçapı Güneş'in yaklaşık 1,7 katı.",
+                 f"About {s(v)} times the Sun's radius, so it is {b[1]}{"" if b[1].startswith("about") else " than the Sun"}. For comparison, Sirius, the brightest star in the sky, is about 1.7 times the Sun's radius.")
     if konu == "kutle" and tur == "yildiz":
         return L(d, f"Güneş'in yaklaşık {s(v)} katı. Sirius'un kütlesi Güneş'in yaklaşık 2,1 katı; 8 Güneş kütlesinin üstündeki yıldızlar ise ömürlerini süpernova olarak bitirir.",
                  f"About {s(v)} times the Sun's mass. Sirius is about 2.1 times the Sun's mass, and stars above 8 solar masses end their lives as supernovae.")
@@ -689,21 +697,21 @@ def karsilastir(konu, tur, f, d):
         return L(d, f"Gökyüzünün en parlak yıldızı Sirius -1,46 kadir; çıplak gözle karanlık bir gökyüzünde yaklaşık 6 kadire kadar görebiliriz. {sayi(v, 1, 'tr')} kadirle bu cisim {b[0]}.",
                  f"The brightest star in the sky, Sirius, is magnitude -1.46; the naked eye reaches about magnitude 6 under a dark sky. At {sayi(v, 1, 'en')}, this object is {b[1]}.")
     if konu == "isinim" and tur == "yildiz":
-        b = ("daha çok", "more") if v > 1.1 else ("daha az", "less") if v < 0.9 else ("aşağı yukarı aynı", "about the same")
-        return L(d, f"Güneş'in yaklaşık {s(v)} katı ışık yayıyor, yani Güneş'ten {b[0]}.",
-                 f"It gives off about {s(v)} times the Sun's light, so {b[1]} than the Sun.")
+        b = ("Güneş'ten daha çok", "more than the Sun") if v > 1.1 else ("Güneş'ten daha az", "less than the Sun") if v < 0.9 else ("Güneş kadar", "about as much as the Sun")
+        return L(d, f"Güneş'in yaklaşık {s(v)} katı ışık yayıyor, yani {b[0]}.",
+                 f"It gives off about {s(v)} times the Sun's light, so {b[1]}.")
     if konu == "yas" and tur == "yildiz":
-        b = ("daha yaşlı", "older") if v > 4.8 else ("daha genç", "younger") if v < 4.4 else ("aşağı yukarı aynı yaşta", "about the same age")
-        return L(d, f"Güneş yaklaşık 4,6 milyar yaşında, evren 13,8 milyar. Bu yıldız yaklaşık {s(v)} milyar yaşında, yani Güneş'ten {b[0]}.",
-                 f"The Sun is about 4.6 billion years old and the universe 13.8 billion. This star is about {s(v)} billion years old, so {b[1]} than the Sun.")
+        b = ("Güneş'ten daha yaşlı", "older than the Sun") if v > 4.8 else ("Güneş'ten daha genç", "younger than the Sun") if v < 4.4 else ("Güneş'le aşağı yukarı aynı yaşta", "about the same age as the Sun")
+        return L(d, f"Güneş yaklaşık 4,6 milyar yaşında, evren 13,8 milyar. Bu yıldız yaklaşık {s(v)} milyar yaşında, yani {b[0]}.",
+                 f"The Sun is about 4.6 billion years old and the universe 13.8 billion. This star is about {s(v)} billion years old, so {b[1]}.")
     if konu == "gercek_boyut":
         b = ("büyük", "bigger") if v > 1.1e5 else ("küçük", "smaller")
         return L(d, f"Samanyolu diski ~100.000 ışık yılı genişliğinde; bu cisim yaklaşık {s(v)} ışık yılı, yani Samanyolu'ndan {b[0]}.",
                  f"The Milky Way's disc is ~100,000 light years across; this object is about {s(v)} light years, so it is {b[1]} than the Milky Way.")
     if konu == "gok_boyu":
-        b = ("büyük", "bigger") if v > 33 else ("küçük", "smaller") if v < 27 else ("aşağı yukarı aynı", "about the same")
-        return L(d, f"Dolunay gökte yaklaşık 30′ yer kaplar; bu cisim {sayi(v, 0 if v >= 10 else 1, 'tr')}′, yani dolunaydan {b[0]}.",
-                 f"The full Moon covers about 30′ of sky; this object is {sayi(v, 0 if v >= 10 else 1, 'en')}′, so it is {b[1]} than the full Moon.")
+        b = ("dolunaydan büyük", "bigger than the full Moon") if v > 33 else ("dolunaydan küçük", "smaller than the full Moon") if v < 27 else ("dolunayla aşağı yukarı aynı", "about the same as the full Moon")
+        return L(d, f"Dolunay gökte yaklaşık 30′ yer kaplar; bu cisim {sayi(v, 0 if v >= 10 else 1, 'tr')}′, yani {b[0]}.",
+                 f"The full Moon covers about 30′ of sky; this object is {sayi(v, 0 if v >= 10 else 1, 'en')}′, so it is {b[1]}.")
     return None
 
 
@@ -838,7 +846,7 @@ YOK = {
     "kimya": ("Kartta kimyasal yapıya dair bir ölçüm yok.", "The card has no measurement of its chemical make-up."),
     "sicaklik": ("Kartta ölçülmüş bir yüzey sıcaklığı yok.", "The card has no measured surface temperature."),
 }
-YAKIN = {"kutle": ["gercek_boyut", "yaricap", "tur", "nedir"], "yas": ["tur", "son", "nedir"], "uzaklik": ["parlaklik", "sinif"],
+YAKIN = {"kutle": ["gercek_boyut", "yaricap", "tur", "nedir"], "yas": ["tur", "nedir"], "uzaklik": ["parlaklik", "sinif"],
          "hiz": ["uzaklik"], "kimya": ["tur"], "sicaklik": ["tur"]}
 
 
