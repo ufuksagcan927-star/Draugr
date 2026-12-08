@@ -30,12 +30,14 @@ KART, SORU, CEVAP, SON = "<|kart|>", "<|soru|>", "<|cevap|>", "<|son|>"
 
 def yuvarla(x):
     """Kart sayısını 4 anlamlı basamağa indirir (girdi kısa kalsın)."""
+    if isinstance(x, int) and not isinstance(x, bool) and abs(x) >= 10 ** 16:
+        x = float(x)               # 3349999999999999968097251360768 gibi bozuk yazımlar yerine 3.35e+30
     if isinstance(x, bool) or not isinstance(x, float):
         return x
     if x == 0 or not math.isfinite(x):
         return x
     r = round(x, 3 - int(math.floor(math.log10(abs(x)))))
-    return int(r) if r == int(r) and abs(r) >= 1000 else r
+    return int(r) if r == int(r) and 1000 <= abs(r) < 10 ** 16 else r
 
 
 def kart_girdisi(facts):
