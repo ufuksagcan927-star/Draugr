@@ -37,7 +37,7 @@ class Draugr:
         self.sp = spm.SentencePieceProcessor(model_file=sp_yolu)
         self.son = self.sp.piece_to_id(SON)
 
-    def _uret(self, onceki, sicaklik, n=200):
+    def _uret(self, onceki, sicaklik, n=600):
         ids = torch.tensor([onceki], device=self.cihaz)
         with torch.autocast(self.cihaz, dtype=torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16) if self.cihaz == "cuda" else torch.no_grad():
             out = self.model.uret(ids, n, sicaklik=sicaklik, dur=self.son)
