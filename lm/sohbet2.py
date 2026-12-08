@@ -41,7 +41,7 @@ KART, SORU, CEVAP, SON = SV.KART, SV.SORU, SV.CEVAP, SV.SON
 SABIT = DS.SABIT + (
     "; Voyager 1 saniyede 17 km; ışık saniyede 300.000 km; Güneş 5.772 K, 4,6 milyar yıl; evren 13,8 milyar yıl; "
     "Sirius yarıçap 1,7, kütle 2,1, 9.940 K, 8,6 ışık yılı, -1,46 kadir; Proxima 4,2 ışık yılı; çıplak göz 6 kadir; "
-    "RUWE 1,4; 5 kadir 100 kat; Güneş = 1; Celsius farkı 273; olay ufku 3 km; dolunay 30′ 0,5°; 8 ve 25 Güneş kütlesi; 0,5 Güneş kütlesi; [Fe/H] -1 ve 0,3, 2 kat, "
+    "Güneş çekirdeği 15 milyon derece; 1,3 milyon Dünya; Dünya 333.000; lav 1.400 K; fırın 500 K; Ay 1,3 saniye; 8 dakika; dolunay -12,7; Venüs -4,6; RUWE 1,4; 5 kadir 100 kat; Güneş = 1; Celsius farkı 273; olay ufku 3 km; dolunay 30′ 0,5°; 8 ve 25 Güneş kütlesi; 0,5 Güneş kütlesi; [Fe/H] -1 ve 0,3, 2 kat, "
     "onda bir 10; Bayer 1603; Hipparcos 1997; Gaia DR3 2022; Dreyer 1888, 1895, 1908; Messier 1781; Caldwell 1995; "
     "Barnard 1927; Sharpless 1959; Lynds 1965"
 )
@@ -335,12 +335,43 @@ def bilgi_topla(kart, tur):
         cs = SV.cumleler(kart, DS.konular)
     var = {}
     for konular, tr, en in cs:
+        tr, en = element_ozeti(bagimsiz(tr), 0), element_ozeti(bagimsiz(en), 1)
         for k in konular:
             var.setdefault(k, ([], []))
-            var[k][0].append(bagimsiz(tr))
-            var[k][1].append(bagimsiz(en))
+            var[k][0].append(tr)
+            var[k][1].append(en)
+    # Kimya cevabı önce sade sonucu versin: "→ Güneş'ten biraz metal fakir" kısmı başa
+    if "kimya" in var:
+        for d in (0, 1):
+            m = re.search(r"→ ([^.(]+?)(?:\s*[—-]\s*([^.]+))?\.", " ".join(var["kimya"][d]))
+            if m:
+                bas = m.group(1).strip()
+                var["kimya"][d].insert(0, L(d, f"Kısaca: {bas} bir yıldız.", f"In short, it is {bas}."))
     # İlk sürümde "Kırmızıya kayması" sorusu ışık yolculuğu sorusuyla karışıyordu: galakside ışık yolu uzaklıktan.
     return var
+
+ELEMENT = {"Ni": ("nikel", "nickel"), "Cr": ("krom", "chromium"), "Ti": ("titanyum", "titanium"), "Si": ("silisyum", "silicon"),
+           "Mn": ("mangan", "manganese"), "Ca": ("kalsiyum", "calcium"), "V": ("vanadyum", "vanadium"), "Co": ("kobalt", "cobalt"),
+           "Sc": ("skandiyum", "scandium"), "Mg": ("magnezyum", "magnesium"), "Na": ("sodyum", "sodium"), "C": ("karbon", "carbon"),
+           "Cu": ("bakır", "copper"), "K": ("potasyum", "potassium"), "Y": ("itriyum", "yttrium"), "N": ("azot", "nitrogen"),
+           "Zn": ("çinko", "zinc"), "Al": ("alüminyum", "aluminium"), "Ba": ("baryum", "barium"), "O": ("oksijen", "oxygen")}
+
+
+def element_ozeti(cumle, d):
+    """Element oranları listesinin sonuna sayısız, sade bir "yani…" özeti (UFUK: listeyi kimse anlamaz)."""
+    oran = [(e, float(v.replace(",", "."))) for e, v in re.findall(r"\[([A-Z][a-z]?)/Fe\] = (-?\d+[.,]\d+)", cumle) if e in ELEMENT]
+    if len(oran) < 2:
+        return cumle
+    farkli = sorted((x for x in oran if abs(x[1]) >= 0.15), key=lambda x: -abs(x[1]))[:2]
+    if not farkli:
+        return L(d, "Elementlere bakınca: oranları Güneş'tekine çok yakın. Ayrıntı (0, tam Güneş'teki gibi demek): ",
+                 "Element by element: their proportions are very close to the Sun's. Details (0 means exactly like the Sun): ") + cumle
+    parca = []
+    for e, v in farkli:
+        yon = L(d, "Güneş'tekinden fazla", "more than in the Sun") if v > 0 else L(d, "Güneş'tekinden az", "less than in the Sun")
+        parca.append(f"{ELEMENT[e][d]} ({yon})")
+    return L(d, f"Elementlere bakınca: çoğu Güneş'teki oranda; en belirgin fark {' ve '.join(parca)}. Ayrıntı (0, tam Güneş'teki gibi demek): ",
+             f"Element by element: most are in the Sun's proportions; the clearest difference is {' and '.join(parca)}. Details (0 means exactly like the Sun): ") + cumle
 
 
 def T(var, k, d):
@@ -676,26 +707,30 @@ def karsilastir(konu, tur, f, d):
         return None
     s = lambda x, n=3: say(x, d, n)  # noqa: E731
     if konu == "yaricap" and tur == "yildiz":
-        b = ("Güneş'ten büyük", "bigger") if v > 1.05 else ("Güneş'ten küçük", "smaller") if v < 0.95 else ("Güneş'le aşağı yukarı aynı boyda", "about the same size")
-        return L(d, f"Güneş'in yarıçapının yaklaşık {s(v)} katı, yani {b[0]}. Karşılaştırma için gökyüzünün en parlak yıldızı Sirius'un yarıçapı Güneş'in yaklaşık 1,7 katı.",
-                 f"About {s(v)} times the Sun's radius, so it is {b[1]}{"" if b[1].startswith("about") else " than the Sun"}. For comparison, Sirius, the brightest star in the sky, is about 1.7 times the Sun's radius.")
+        b = ("Güneş'ten büyük", "bigger than the Sun") if v > 1.05 else ("Güneş'ten küçük", "smaller than the Sun") if v < 0.95 else ("Güneş'le aşağı yukarı aynı boyda", "about the same size as the Sun")
+        n = f.get("derived", {}).get("dunya_sigar")
+        ek = (f" İçine yaklaşık {say(n, 0, 2)} Dünya sığardı; Güneş'in içine yaklaşık 1,3 milyon Dünya sığıyor.",
+              f" About {say(n, 1, 2)} Earths would fit inside it; the Sun could hold about 1.3 million.") if n else ("", "")
+        return L(d, f"Güneş'in yarıçapının yaklaşık {s(v)} katı, yani {b[0]}.{ek[0]}",
+                 f"About {s(v)} times the Sun's radius, so it is {b[1]}.{ek[1]}")
     if konu == "kutle" and tur == "yildiz":
-        return L(d, f"Güneş'in yaklaşık {s(v)} katı. Sirius'un kütlesi Güneş'in yaklaşık 2,1 katı; 8 Güneş kütlesinin üstündeki yıldızlar ise ömürlerini süpernova olarak bitirir.",
-                 f"About {s(v)} times the Sun's mass. Sirius is about 2.1 times the Sun's mass, and stars above 8 solar masses end their lives as supernovae.")
+        return L(d, f"Güneş'in yaklaşık {s(v)} katı ağır. Güneş de zaten Dünya'nın yaklaşık 333.000 katı.",
+                 f"About {s(v)} times as heavy as the Sun. And the Sun itself is about 333,000 times the Earth.")
     if konu == "sicaklik" and tur == "yildiz":
-        b = ("daha sıcak", "hotter") if v > 6000 else ("daha soğuk", "cooler") if v < 5500 else ("Güneş'e yakın", "close to the Sun")
-        return L(d, f"Güneş'in yüzeyi yaklaşık 5.772 K; bu yıldız {sayi(v, 0, 'tr')} K, yani {b[0]}. Sirius gibi beyaz bir yıldız yaklaşık 9.940 K.",
-                 f"The Sun's surface is about 5,772 K; this star is {sayi(v, 0, 'en')} K, so it is {b[1]}. A white star like Sirius is about 9,940 K.")
+        b = ("Güneş'ten daha sıcak", "hotter than the Sun") if v > 6000 else ("Güneş'ten daha soğuk", "cooler than the Sun") if v < 5500 else ("Güneş'e yakın", "close to the Sun")
+        return L(d, f"Güneş'in yüzeyi yaklaşık 5.772 K; bu yıldız {sayi(v, 0, 'tr')} K, yani {b[0]}. Karşılaştırma için erimiş lav yaklaşık 1.400 K, bir mutfak fırını en fazla 500 K civarı.",
+                 f"The Sun's surface is about 5,772 K; this star is {sayi(v, 0, 'en')} K, so it is {b[1]}. For comparison, molten lava is about 1,400 K and a kitchen oven at most around 500 K.")
     if konu == "uzaklik":
-        if v < 3e5:
-            return L(d, f"Güneş'e en yakın yıldız Proxima Centauri 4,2 ışık yılı, Sirius 8,6 ışık yılı uzakta. Bu cisim yaklaşık {s(v)} ışık yılı uzakta. Samanyolu diski ise ~100.000 ışık yılı genişliğinde.",
-                     f"The nearest star to the Sun, Proxima Centauri, is 4.2 light years away and Sirius 8.6. This object is about {s(v)} light years away. The Milky Way's disc is ~100,000 light years across.")
-        return L(d, f"Samanyolu diski ~100.000 ışık yılı genişliğinde; bu cisim yaklaşık {s(v)} ışık yılı uzakta, yani galaksimizin çok dışında.",
-                 f"The Milky Way's disc is ~100,000 light years across; this object is about {s(v)} light years away, far outside our galaxy.")
+        a = L(d, f"Işık Ay'dan bize 1,3 saniyede, Güneş'ten 8 dakikada gelir; bu cismin ışığı ise yaklaşık {s(v)} yılda geliyor.",
+              f"Light reaches us from the Moon in 1.3 seconds and from the Sun in 8 minutes; light from this object takes about {s(v)} years.")
+        if v > 3e5:
+            a += L(d, " Samanyolu diski ~100.000 ışık yılı genişliğinde, yani bu cisim galaksimizin çok dışında.",
+                   " The Milky Way's disc is ~100,000 light years across, so this object is far outside our galaxy.")
+        return a
     if konu == "parlaklik":
         b = ("çıplak gözle görülebilir", "visible to the naked eye") if v <= 6 else ("çıplak gözle görülemez", "too faint for the naked eye")
-        return L(d, f"Gökyüzünün en parlak yıldızı Sirius -1,46 kadir; çıplak gözle karanlık bir gökyüzünde yaklaşık 6 kadire kadar görebiliriz. {sayi(v, 1, 'tr')} kadirle bu cisim {b[0]}.",
-                 f"The brightest star in the sky, Sirius, is magnitude -1.46; the naked eye reaches about magnitude 6 under a dark sky. At {sayi(v, 1, 'en')}, this object is {b[1]}.")
+        return L(d, f"Dolunay -12,7, en parlak hâlinde Venüs -4,6 kadir; karanlık bir gökyüzünde çıplak gözle yaklaşık 6 kadire kadar görebiliriz. {sayi(v, 1, 'tr')} kadirle bu cisim {b[0]}.",
+                 f"The full Moon is magnitude -12.7 and Venus at its brightest -4.6; under a dark sky the naked eye reaches about magnitude 6. At {sayi(v, 1, 'en')}, this object is {b[1]}.")
     if konu == "isinim" and tur == "yildiz":
         b = ("Güneş'ten daha çok", "more than the Sun") if v > 1.1 else ("Güneş'ten daha az", "less than the Sun") if v < 0.9 else ("Güneş kadar", "about as much as the Sun")
         return L(d, f"Güneş'in yaklaşık {s(v)} katı ışık yayıyor, yani {b[0]}.",
@@ -864,6 +899,18 @@ def yok_cevap(konu, var, zc, d, nesne):
 # ------------------------------------------------------------------ sohbet kurucu
 
 KIYAS_SORU = re.compile(r"samanyolu|milky way|dolunay|full moon|güneş.?(t|d)en (büyük|parlak)|güneşten|bigger than the sun|more luminous than the sun|güneş.?e göre|compared with the sun", re.I)
+# Gizli şaka (UFUK'un isteği): "Güneş'e girsek ne olur?" sorusuna önce şaka, sonra doğru bilgi. Sohbetlerin ~%0,4'ünde.
+SAKA_SORU = (["Güneş'e girsek ne olur?", "Güneş'in içine girersek ne olur?", "Güneşe dalsak ne olur?", "Güneş'in içine girebilir miyiz?",
+              "Güneş'e gitsek ne olur?"],
+             ["What if we flew into the Sun?", "What would happen if we went into the Sun?", "Could we dive into the Sun?"])
+_SAKA_BILGI = ("Şaka şaka: Güneş'in yüzeyi yaklaşık 5.772 K, çekirdeği 15 milyon derece. Hiçbir araç yaklaşamaz bile, çok önceden buharlaşırdık.",
+               "Just kidding: the Sun's surface is about 5,772 K and its core 15 million degrees. No spacecraft could even get close; it would vaporise long before.")
+SAKA_CEVAP = ([f"Hiç dert değil, yoğunluğu falan umursamam, dalarım içine! 😄 {_SAKA_BILGI[0]}",
+               f"Kolay, burnumu tıkar batarım! 😄 {_SAKA_BILGI[0]}",
+               f"Ben hazırım, yoğunluk dinlemem, dalıp giderim! 😄 {_SAKA_BILGI[0]}"],
+              [f"No problem, I'd ignore the density and dive straight in! 😄 {_SAKA_BILGI[1]}",
+               f"Easy, I'd hold my nose and sink right in! 😄 {_SAKA_BILGI[1]}"])
+
 GENEL = {"ad", "yasam", "icine", "son", "yolculuk", "gezegen"}
 
 
@@ -987,6 +1034,7 @@ def tek_sohbet(rng, d, tur, f, var, cevap, eksik, zc, anlatim, anlat_q, nesne):
     rng.shuffle(havuz)
     yok_hakki = rng.random() < 0.10      # sohbetlerin ~%10'unda bir "kartta yok" sorusu: mesajların ~%1,5'i
     disi_hakki = rng.random() < 0.10
+    saka_hakki = rng.random() < 0.004
     while len(turlar) < hedef:
         if son_konu:
             r = rng.random()
@@ -1005,6 +1053,10 @@ def tek_sohbet(rng, d, tur, f, var, cevap, eksik, zc, anlatim, anlat_q, nesne):
             k = rng.choice(eksik)
             ekle(soru(rng, k, d, nesne, tur=tur), yok_cevap(k, var, zc, d, nesne), "yok:" + k)
             son_konu = None
+            continue
+        if saka_hakki:
+            saka_hakki = False
+            ekle(gurultu(rng, rng.choice(SAKA_SORU[d]), d), rng.choice(SAKA_CEVAP[d]), "saka")
             continue
         if disi_hakki and rng.random() < 0.2:
             disi_hakki = False

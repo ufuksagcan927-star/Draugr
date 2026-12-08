@@ -8,6 +8,7 @@ model cevabı yine karttan okur (site de kartı aynı alanlarla yazmalı, bkz. l
   m_logg       kütle (Güneş = 1), yüzey çekimi ve yarıçaptan: M = 10^(log g − 4,438) · R². Kartta model kütlesi
                yoksa ve sonuç 0,08–150 arasındaysa.
   r_lt         yarıçap (Güneş = 1), ışınım gücü ve sıcaklıktan: R = √L · (5.772 / T)². Kartta yarıçap yoksa.
+  dunya_sigar  içine kaç Dünya sığar: (109 · R)³.
   yolculuk_yil Voyager 1 hızıyla (saniyede 17 km) oraya varış süresi, yıl.
   son          yıldızın sonu: "kc" kırmızı cüce (≲0,5 M☉, trilyonlarca yıl sonra beyaz cüce), "bc" beyaz cüce,
                "ny" süpernova ve nötron yıldızı, "kd" süpernova ya da çöküş ve kara delik. Kütleden; kütle yoksa
@@ -109,6 +110,9 @@ def ek_alanlar(f, gezegenler=None):
         L = f.get("lumf") or (d.get("lum_v_sun") if 4500 < t < 7500 else None)
         if L:
             d["r_lt"] = _anlamli(math.sqrt(L) * (5772 / t) ** 2)
+    R = f.get("rad") or d.get("r_lt")
+    if R:
+        d["dunya_sigar"] = _anlamli(1.295e6 * R ** 3)   # (R / R_Dünya)³, R_Güneş = 109 R_Dünya
     if d.get("dist_ly"):
         d["yolculuk_yil"] = _anlamli(d["dist_ly"] * ISIK_YILI_KM / (VOYAGER_KM_S * YIL_S))
     s = son_kodu(f.get("mass") or d.get("m_logg"), f.get("sp"), d.get("cls"), d.get("lum_class"))
