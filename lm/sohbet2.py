@@ -414,6 +414,12 @@ def zengin_cevaplar(kart, tur, f, var, nesne):
             f"Hiçbir araçla varılamaz: ışığı bile bize yaklaşık {sayi(g, 1, 'tr')} milyar yılda ulaştı ve evren o sürede genişlemeye devam etti.",
             f"No spacecraft could ever get there: even its light took about {sayi(g, 1, 'en')} billion years to reach us, and the universe kept expanding meanwhile.")
 
+    # --- paralaksı olmayan yıldızda kaba uzaklık
+    if tur == "yildiz" and "uzaklik" not in var and dv.get("dist_fot_ly") and f.get("g") is not None:
+        x, Lf, g = dv["dist_fot_ly"], dv["L_fot"], f["g"]
+        out["uzaklik"] = (
+            f"Kartta güvenilir bir paralaks ölçümü yok, ama parlaklığından kabaca tahmin edebilirim: Güneş'in yaklaşık {say(Lf, 0)} katı ışık yayan bir yıldız {sayi(g, 2, 'tr')} kadir göründüğüne göre yaklaşık {say(x, 0, 2)} ışık yılı uzakta olmalı. Bu kaba bir tahmin: aradaki toz yıldızı olduğundan sönük gösterdiği için gerçek uzaklık biraz daha az olabilir.",
+            f"The card has no reliable parallax, but I can make a rough estimate from its brightness: a star giving off about {say(Lf, 1)} times the Sun's light that looks magnitude {sayi(g, 2, 'en')} should be about {say(x, 1, 2)} light years away. It is only a rough estimate: dust in between makes the star look fainter, so the true distance may be somewhat smaller.")
     # --- son
     if tur == "yildiz" and dv.get("son"):
         m = f.get("mass") or dv.get("m_logg")
@@ -870,7 +876,7 @@ def cesitle(konu, tur, f, d, rng, a):
     return a
 
 
-# "Kartta yok" cevabı: kuru bir "yok" değil, karttaki en yakın bilgiyle
+# "Kartta yok" cevabı: konuda kalır, neden bilinmediğini sade dille söyler; başka bir konuya atlamaz (UFUK'un yorumu).
 YOK = {
     "kutle": ("Kartta bu {o}in kütlesi yok, uydurmak istemem.", "The card gives no mass for this {o}, and I won't make one up."),
     "yas": ("Kartta bu {o}in yaşı yok; yaş doğrudan ölçülemez, bir modelle hesaplanır ve bu kartta o hesap yok.",
@@ -878,22 +884,46 @@ YOK = {
     "uzaklik": ("Kartta bu {o} için güvenilir bir uzaklık yok; tahmin yürütmüyorum.", "The card has no reliable distance for this {o}, so I won't guess one."),
     "hiz": ("Kartta dikine hız ölçümü yok: Gaia bu kadar sönük yıldızların çoğunun tayfını alamıyor.",
             "The card has no radial velocity: Gaia can't take spectra of most stars this faint."),
-    "kimya": ("Kartta kimyasal yapıya dair bir ölçüm yok.", "The card has no measurement of its chemical make-up."),
-    "sicaklik": ("Kartta ölçülmüş bir yüzey sıcaklığı yok.", "The card has no measured surface temperature."),
+    "kimya": ("Kartta kimyasal yapıya dair bir ölçüm yok: bunun için yıldızın tayfı gerekir ve bu kartta yok.",
+              "The card has no measurement of its chemical make-up: that needs the star's spectrum, which this card doesn't have."),
+    "sicaklik": ("Kartta ölçülmüş bir yüzey sıcaklığı yok: ne tayfı ne de güvenilir bir rengi var.",
+                 "The card has no measured surface temperature: it has neither a spectrum nor a reliable colour."),
 }
-YAKIN = {"kutle": ["gercek_boyut", "yaricap", "tur", "nedir"], "yas": ["tur", "nedir"], "uzaklik": ["parlaklik", "sinif"],
-         "hiz": ["uzaklik"], "kimya": ["tur"], "sicaklik": ["tur"]}
+# Neden bilinmediği, cisim türüne göre (yine aynı konuda)
+YOK_NEDEN = {
+    ("uzaklik", "yildiz"): ("Paralaksı ölçülemeyecek kadar küçük ya da hatalı, kaba bir tahmin için gereken ışınım gücü de kartta yok.",
+                           "Its parallax is too small or too uncertain to use, and the card lacks the luminosity needed for a rough estimate."),
+    ("uzaklik", "phobetor"): ("Phobetor bu görüntü türünde uzaklık tahmin etmiyor; bunun için cismin renklerini ayrıntılı gösteren bir görüntü ya da tayfı gerekir.",
+                             "Phobetor doesn't estimate distances from this kind of image; that needs an image with detailed colours, or a spectrum."),
+    ("uzaklik", "gal"): ("Galaksi uzaklıkları çoğunlukla uzaklaşma hızından bulunur; bu galaksinin hızı da kartta yok.",
+                        "Galaxy distances usually come from how fast they recede, and this galaxy's speed isn't on the card either."),
+    ("uzaklik", "neb"): ("Bulutsuların kendi paralaksı yoktur; uzaklıkları ancak içindeki ya da yakınındaki yıldızlardan bulunur ve bu bulutsu için o ölçüm yok.",
+                        "Nebulae have no parallax of their own; their distance can only come from stars in or near them, and that isn't available here."),
+    ("kutle", "gal"): ("Bir galaksinin kütlesi yıldızlarının ve gazının hareketinden ölçülür; bu kartta o ölçüm yok.",
+                      "A galaxy's mass is measured from how its stars and gas move, and this card has no such measurement."),
+    ("kutle", "neb"): ("Bir bulutsunun kütlesi gazın ve tozun parlaklığından modelle hesaplanır; bu kartta o hesap yok.",
+                      "A nebula's mass is modelled from the glow of its gas and dust, and this card has no such model."),
+    ("kutle", "yildiz"): ("Kütle için ya bir evrim modeli ya da yüzey çekimiyle yarıçap gerekir; bu kartta ikisi de yok.",
+                         "A mass needs either an evolution model or the surface gravity and radius, and this card has neither."),
+}
+YOK_NEDEN[("uzaklik", "snr")] = ("Süpernova kalıntılarının paralaksı ölçülemez; uzaklıkları genişleme hızından ya da önündeki gazdan bulunur ve bu kalıntı için o ölçüm yok.",
+                                 "Supernova remnants have no measurable parallax; their distance comes from expansion speed or gas in front of them, and that isn't available here.")
+YOK_NEDEN[("kutle", "snr")] = ("Bir kalıntının kütlesi saçılan gazın parlaklığından modelle hesaplanır; bu kartta o hesap yok.",
+                              "A remnant's mass is modelled from the glow of its expanding gas, and this card has no such model.")
+YOK_NEDEN[("uzaklik", "ocl")] = ("Kümenin uzaklığı üye yıldızlarının ortalama paralaksından bulunur; bu küme için o ortalama kartta yok.",
+                                "A cluster's distance comes from the average parallax of its member stars, and that average isn't on this card.")
+YOK_NEDEN[("kutle", "ocl")] = ("Kümenin kütlesi üye yıldızların sayılıp tartılmasıyla bulunur; bu kartta o sayım yok.",
+                              "A cluster's mass comes from counting and weighing its member stars, and this card has no such count.")
+for _t in ("drk", "rfn", "pn"):
+    YOK_NEDEN[("uzaklik", _t)] = YOK_NEDEN[("uzaklik", "neb")]
+    YOK_NEDEN[("kutle", _t)] = YOK_NEDEN[("kutle", "neb")]
 
 
-def yok_cevap(konu, var, zc, d, nesne):
+def yok_cevap(konu, var, zc, d, nesne, tur="yildiz"):
     tr, en = YOK[konu]
     a = doldur(tr if d == 0 else en, d, nesne)
-    for y in YAKIN.get(konu, []):
-        t = T(var, y, d) or (zc[y][d] if y in zc else None)
-        if t:
-            ilk = re.split(r"(?<=[.])\s+", t)[0]
-            return a + L(d, " Söyleyebileceğim şu: ", " What I can tell you: ") + ilk
-    return a
+    n = YOK_NEDEN.get((konu, tur))
+    return a + " " + n[d] if n else a
 
 
 # ------------------------------------------------------------------ sohbet kurucu
@@ -1051,7 +1081,7 @@ def tek_sohbet(rng, d, tur, f, var, cevap, eksik, zc, anlatim, anlat_q, nesne):
         if yok_hakki and eksik and rng.random() < 0.2:
             yok_hakki = False
             k = rng.choice(eksik)
-            ekle(soru(rng, k, d, nesne, tur=tur), yok_cevap(k, var, zc, d, nesne), "yok:" + k)
+            ekle(soru(rng, k, d, nesne, tur=tur), yok_cevap(k, var, zc, d, nesne, tur), "yok:" + k)
             son_konu = None
             continue
         if saka_hakki:

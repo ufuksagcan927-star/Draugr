@@ -9,6 +9,7 @@ model cevabı yine karttan okur (site de kartı aynı alanlarla yazmalı, bkz. l
                yoksa ve sonuç 0,08–150 arasındaysa.
   r_lt         yarıçap (Güneş = 1), ışınım gücü ve sıcaklıktan: R = √L · (5.772 / T)². Kartta yarıçap yoksa.
   dunya_sigar  içine kaç Dünya sığar: (109 · R)³.
+  dist_fot_ly  paralaks yoksa ışınım gücü (L_fot) ve G parlaklığından kaba uzaklık, ışık yılı (toz ihmal).
   yolculuk_yil Voyager 1 hızıyla (saniyede 17 km) oraya varış süresi, yıl.
   son          yıldızın sonu: "kc" kırmızı cüce (≲0,5 M☉, trilyonlarca yıl sonra beyaz cüce), "bc" beyaz cüce,
                "ny" süpernova ve nötron yıldızı, "kd" süpernova ya da çöküş ve kara delik. Kütleden; kütle yoksa
@@ -113,6 +114,16 @@ def ek_alanlar(f, gezegenler=None):
     R = f.get("rad") or d.get("r_lt")
     if R:
         d["dunya_sigar"] = _anlamli(1.295e6 * R ** 3)   # (R / R_Dünya)³, R_Güneş = 109 R_Dünya
+    # Paralaks yoksa ya da işe yaramıyorsa: ışınım gücü ve görünen parlaklıktan kaba uzaklık (toz ihmal; gerçek uzaklık
+    # genellikle bundan biraz az, çünkü toz yıldızı olduğundan sönük gösterir). G bandı ≈ bolometrik kabulüyle.
+    if not d.get("dist_ly") and f.get("g") is not None:
+        L = f.get("lumf")
+        if not L and f.get("rad") and t:
+            L = f["rad"] ** 2 * (t / 5772) ** 4
+        if L and L > 0:
+            Mbol = 4.74 - 2.5 * math.log10(L)
+            d["dist_fot_ly"] = _anlamli(10 ** ((f["g"] - Mbol + 5) / 5) * 3.2616)
+            d["L_fot"] = _anlamli(L, 3)
     if d.get("dist_ly"):
         d["yolculuk_yil"] = _anlamli(d["dist_ly"] * ISIK_YILI_KM / (VOYAGER_KM_S * YIL_S))
     s = son_kodu(f.get("mass") or d.get("m_logg"), f.get("sp"), d.get("cls"), d.get("lum_class"))
