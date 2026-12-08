@@ -10,8 +10,15 @@ import re
 NUM = re.compile(r"[-−]?\d{1,3}(?:[.,]\d{3})+(?![\d])(?:[.,]\d+)?|[-−]?\d+(?:[.,]\d+)?")
 
 
+OLCEKLER = {"bin": 1e3, "thousand": 1e3, "milyon": 1e6, "million": 1e6, "milyar": 1e9, "billion": 1e9,
+            "trilyon": 1e12, "trillion": 1e12}
+OLCEK = re.compile(r"\s+(bin|thousand|milyon|million|milyar|billion|trilyon|trillion)\b", re.I)
+
+
 def _parse(tok):
     t = tok.replace("−", "-")
+    if re.fullmatch(r"-?0[.,]\d+", t):                           # 0,015 / 0.015: baştaki 0 binlik olamaz
+        return [float(t.replace(",", "."))]
     if re.fullmatch(r"-?\d{1,3}(?:\.\d{3})+(?:,\d+)?", t):      # 1.234,5 (TR)
         return [float(t.replace(".", "").replace(",", "."))]
     if re.fullmatch(r"-?\d{1,3}(?:,\d{3})+(?:\.\d+)?", t):      # 1,234.5 (EN)
@@ -23,16 +30,32 @@ def _parse(tok):
     return [float(t)]
 
 
+UST = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789-+")
+BILIMSEL = re.compile(r"([-−]?\d+(?:[.,]\d+)?)\s*[×x]\s*10([⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)")
+
+
 def numbers(text, konum=False):
     """[(yazılış, olası değerler)]; konum=True ise yazılışın başladığı yer de döner."""
     out = []
+    dolu = []
+    for m in BILIMSEL.finditer(text):                           # "8,8 × 10⁻⁴"
+        v = float(m.group(1).replace("−", "-").replace(",", ".")) * 10 ** int(m.group(2).translate(UST))
+        out.append((m.group(), [v], m.start()) if konum else (m.group(), [v]))
+        dolu.append(m.span())
     for m in NUM.finditer(text):
+        if any(a <= m.start() < b for a, b in dolu):
+            continue
         try:
             vals = _parse(m.group())
             # "%46" / "46%" yalnızca oran olarak (0,46) okunur: "~%5" çıplak 5 gibi sayılmaz
             # (yoksa mutlak kadir -5,1 ile eşleşip geçerdi). Girdideki *_pct alanları da orana çevrilir.
             if "%" in text[max(0, m.start() - 2):m.start()] + text[m.end():m.end() + 2]:
                 vals = [x / 100 for x in vals]
+            # "2,51 milyon", "162 bin", "1.2 billion": ölçek sözcüğüyle çarpılmış değer de aday. Yalın değer de
+            # kalır: yıldız kartında yaş milyar yıl biriminde ("0,3 milyar yıl" ↔ age = 0,3).
+            o = OLCEK.match(text, m.end())
+            if o:
+                vals = vals + [x * OLCEKLER[o.group(1).lower()] for x in vals]
             out.append((m.group(), vals, m.start()) if konum else (m.group(), vals))
         except ValueError:
             pass
@@ -72,6 +95,13 @@ def check_numbers(text, facts, template=""):
         # ("~%5", "3 kat", "0.00") ise ölçüm gibi okunur, girdide olmalıdır.
         ad_parcasi = bas > 0 and text[bas - 1].isalpha()
         yuzde = "%" in text[max(0, bas - 2):bas] + text[bas + len(tok):bas + len(tok) + 2]
+        b = BILIMSEL.fullmatch(tok)
+        if b:                                                  # bilimsel yazım: payı mantisin son basamağından
+            md = re.search(r"[.,](\d+)$", b.group(1))
+            tol = abs(cands[0]) * 0.5 * 10 ** -(len(md.group(1)) if md else 0) / abs(float(b.group(1).replace("−", "-").replace(",", ".")))
+            if not any(abs(cands[0] - k) <= max(tol, abs(k) * 0.006) * 1.001 for k in known | isaretsiz):
+                bad.append(tok)
+            continue
         for v in cands:
             if ad_parcasi and v < 10 and v == int(v):
                 ok = True
@@ -106,4 +136,12 @@ if __name__ == "__main__":
     assert check_numbers("(ölçüm belirsizliği yüksek, ±%21); 9.704 katı, ≈ -5,14", b) == []
     assert check_numbers("about 5 times the Sun's light", b) == ["5"]
     assert check_numbers("Bize yaklaşıyor: saniyede 12,3 km", {"rv": -12.3}) == []
+    g = {"derived": {"ly": 2510000, "mass_lhi": 457000000}}
+    assert check_numbers("Uzaklığı 2,51 milyon ışık yılı; 457 milyon Güneş kütlesi.", g) == []
+    assert check_numbers("It is 2.51 million light years away.", g) == []
+    assert check_numbers("2,52 bin ışık yılı", g) == ["2,52"]
+    assert check_numbers("yaklaşık 0,3 milyar yıl", {"age": 0.3}) == []
+    assert check_numbers("kırmızıya kayma z ≈ 0,015; z ≈ 0.015", {"z": 0.015}) == []
+    assert check_numbers("Güneş'in toplam ışığının ~8,8 × 10⁻⁴ katı", {"edot_sun": 0.000881}) == []
+    assert check_numbers("~8.8 × 10⁻⁴ times", {"edot_sun": 0.0088}) == ["8.8 × 10⁻⁴"]
     print("verify.py: tamam")

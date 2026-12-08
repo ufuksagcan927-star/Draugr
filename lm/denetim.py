@@ -20,20 +20,23 @@ KONULAR = [
     ("takimyildiz", r"takımyıldızında|constellation [A-Z]", {"con"}),
     ("kimya", r"\[M/H\]|\[[A-Z][a-z]?/Fe\]|metal|Kimyasal yapı|element oranları|Chemical make-up|element ratios", KIMYA),
     ("evrim", r"FLAME|evrim modeli \(|evolution model \(", {"lumf", "mass", "age"}),
-    ("kutle", r"Güneş kütlesi|solar mass", {"mass", "kutle_milyar", "sfr"}),
+    ("kutle", r"Güneş kütlesi|solar mass", {"mass", "kutle_milyar", "sfr", "m", "lm", "lhi", "yoldas"}),
     ("yas", r"milyar yıllık bir yaş|age of about", {"age"}),
-    ("yaricap", r"yarıçapı|radius", {"rad", "yaricap_yaysn"}),
+    ("yaricap", r"yarıçapı|radius", {"rad", "yaricap_yaysn", "rs_km"}),
     ("poltergeist", r"Poltergeist", {"pg"}),
     ("phobetor", r"Phobetor", {"kaynak"}),
-    ("hiz", r"yaklaşıyor|uzaklaşıyor|approaching us|moving away from us|km/s", {"rv"}),
+    ("hiz", r"yaklaşıyor|uzaklaşıyor|approaching us|moving away from us|km/s", {"rv", "z"}),
     ("es", r"RUWE|eşi olabilir|unseen companion", {"ruwe"}),
     ("degisken", r"parlaklığında değişim|changes in this star's brightness", {"var"}),
-    ("uzaklik", r"ışık yılı|light years?\b|parsek|parsecs?\b", {"dist_ly", "dist_pc"}),
+    ("uzaklik", r"ışık yılı|light years?\b|parsek|parsecs?\b", {"dist_ly", "dist_pc", "ly", "d", "z", "lb", "size_ly"}),
 ]
 
 # Kartta veri varken söylenmemesi gereken "yok" cümleleri (sohbet_verisi.YOK ile aynı metinler)
 YOKLAR = [
     (r"güvenilir bir uzaklık ölçümü yok|no reliable distance", {"dist_ly", "dist_pc"}),
+    (r"cisim için bir uzaklık ölçümü yok|no distance for this object", {"ly", "d"}),
+    (r"cismin kütlesi yok|no mass for this object", {"m", "mass", "lm"}),
+    (r"cismin yaşı yok|no age for this object", {"age"}),
     (r"ölçülmüş bir yüzey sıcaklığı yok|no measured surface temperature", {"teff"}),
     (r"yarıçapı için bir ölçüm yok|has no radius", {"rad"}),
     (r"kütle değeri yok|gives no mass", {"mass"}),
@@ -136,7 +139,10 @@ YILDIZ = re.compile(
     r"\bsee\b|naked eye|visible|\bsky|describe|summar|called|named|\bname\b|tell me about|tell me more|tell me what|"
     r"\bsun\b|what kind|what is known|^\W*what is this|what's in it|parsec|planet|explode|colou?r|telescope|"
     r"\blife\b|black hole|galax|quasar|nebula|cluster|spiral|object|spectrum|gravity|estimate|measured|values|"
-    r"numbers|shape|look like|\bform|get there|redshift|kırmızıya kay|travel|what will happen|become", re.I)
+    r"numbers|shape|look like|\bform|get there|redshift|kırmızıya kay|travel|what will happen|become|"
+    r"pulsar|magnetar|nötron|dönüyor|dönme|spin|olay ufku|horizon|yoldaş|keşf|discover|süpernova|supernova|kalıntı|"
+    r"remnant|radyo|radio|üye|member|neutron|manyetik|magnetic|enerji|energy|dolunay|full moon|samanyolu|milky way|"
+    r"aydınlat|light up|glow|parlat|ortasında|middle", re.I)
 
 
 def konu_disi(soru):
@@ -145,11 +151,11 @@ def konu_disi(soru):
     if YILDIZ.search(soru):
         return None
     if SELAM.search(soru):
-        return ("Merhaba! Ben Draugr. Karttaki yıldızı anlatabilirim: uzaklığını, sıcaklığını, büyüklüğünü ya da "
-                "nasıl bir yıldız olduğunu sorabilirsin." if tr else
-                "Hello! I'm Draugr. I can tell you about the star on this card: ask how far away, how hot or how big "
-                "it is, or what kind of star it is.")
-    return ("Ben yalnızca bu yıldızın kartı hakkında konuşabiliyorum. Örneğin \"Ne kadar uzak?\" ya da "
-            "\"Bu nasıl bir yıldız?\" diye sorabilirsin." if tr else
-            "I can only talk about the star on this card. You could ask, for example, \"How far away is it?\" "
-            "or \"What kind of star is it?\"")
+        return ("Merhaba! Ben Draugr. Karttaki yıldızı ya da gök cismini anlatabilirim: uzaklığını, büyüklüğünü ya da "
+                "ne olduğunu sorabilirsin." if tr else
+                "Hello! I'm Draugr. I can tell you about the star or object on this card: ask how far away or how big "
+                "it is, or what it is.")
+    return ("Ben yalnızca bu karttaki yıldız ya da gök cismi hakkında konuşabiliyorum. Örneğin \"Ne kadar uzak?\" ya da "
+            "\"Bu ne?\" diye sorabilirsin." if tr else
+            "I can only talk about the star or object on this card. You could ask, for example, \"How far away is it?\" "
+            "or \"What is this?\"")
