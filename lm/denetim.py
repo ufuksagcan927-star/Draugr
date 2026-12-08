@@ -18,9 +18,9 @@ KIMYA = {"mh", "mh_s", "fem", "alpha", "ca", "si", "ti", "mg", "feh"} | {
 # (ad, cevapta arandığı kalıp, kartta en az biri bulunması gereken anahtarlar)
 KONULAR = [
     ("takimyildiz", r"takımyıldızında|constellation [A-Z]", {"con"}),
-    ("kimya", r"\[M/H\]|\[[A-Z][a-z]?/Fe\]|metal|Kimyasal yapı|element oranları|Chemical make-up|element ratios", KIMYA),
+    ("kimya", r"\[M/H\]|\[[A-Z][a-z]?/Fe\]|metal|Kimyasal yapı|element oranları|Chemical make-up|element ratios", KIMYA | {"yoldas"}),
     ("evrim", r"FLAME|evrim modeli \(|evolution model \(", {"lumf", "mass", "age"}),
-    ("kutle", r"Güneş kütlesi|solar mass", {"mass", "kutle_milyar", "sfr", "m", "lm", "lhi", "yoldas"}),
+    ("kutle", r"Güneş kütlesi|solar mass", {"mass", "m_logg", "son", "kutle_milyar", "sfr", "m", "lm", "lhi", "yoldas"}),
     ("yas", r"milyar yıllık bir yaş|age of about", {"age"}),
     ("yaricap", r"yarıçapı|radius", {"rad", "yaricap_yaysn", "rs_km"}),
     ("poltergeist", r"Poltergeist", {"pg"}),
@@ -28,7 +28,7 @@ KONULAR = [
     ("hiz", r"yaklaşıyor|uzaklaşıyor|approaching us|moving away from us|km/s", {"rv", "z"}),
     ("es", r"RUWE|eşi olabilir|unseen companion", {"ruwe"}),
     ("degisken", r"parlaklığında değişim|changes in this star's brightness", {"var"}),
-    ("uzaklik", r"ışık yılı|light years?\b|parsek|parsecs?\b", {"dist_ly", "dist_pc", "ly", "d", "z", "lb", "size_ly"}),
+    ("uzaklik", r"ışık yılı|light years?\b|parsek|parsecs?\b", {"dist_ly", "dist_pc", "dist_fot_ly", "ly", "d", "z", "lb", "size_ly"}),
 ]
 
 # Kartta veri varken söylenmemesi gereken "yok" cümleleri (sohbet_verisi.YOK ile aynı metinler)
@@ -51,6 +51,9 @@ YOKLAR = [
     (r"uzaklık tahmini yok|no distance estimate", {"z"}),
     (r"kütle tahmini yok|no mass estimate", {"kutle_milyar"}),
 ]
+
+# Karttan değil genel bilgiden söz eden açıklama cümleleri (konu dayanağı aranmaz)
+GENEL = re.compile(r"light years of depth|nearest star to the Sun|Güneş'e en yakın yıldız|evolution model or the surface gravity|evrim modeli ya da yüzey çekimiyle")
 
 EN = {"the", "is", "its", "it", "you", "are", "about", "as", "in", "of", "and", "this", "than", "times",
       "star", "light", "years", "sun's", "looking", "gives", "card", "has", "no", "does", "not", "away", "rich",
@@ -84,14 +87,15 @@ def _metinler(facts):
         yield facts
 
 
-def dil(metin):
+def dil(metin, esitte="tr"):
+    """Metnin dili. İpucu yoksa (ör. "Hello") esitte; site kendi dilini, eğitim verisi sohbetin dilini verir."""
     kel = re.findall(r"[^\W\d_]+(?:'[a-z]+)?", metin.lower())
     tr = sum(k in TR for k in kel) + 2 * len(TR_HARF.findall(metin))
     en = sum(k in EN for k in kel)
-    return "tr" if tr >= en else "en"
+    return esitte if tr == en else "tr" if tr > en else "en"
 
 
-def sorunlar(cevap, soru, facts):
+def sorunlar(cevap, soru, facts, esitte="tr"):
     var = anahtarlar(facts)
     if not re.fullmatch(r"[A-Z][A-Za-z]{2}", str(facts.get("con", ""))):
         var.discard("con")  # bazı kartlarda takımyıldız alanı bozuk ("372"); şablon da onu yok sayar
@@ -100,7 +104,7 @@ def sorunlar(cevap, soru, facts):
     for m in _metinler(facts):
         if len(m) > 1:
             temiz = temiz.replace(m, " ")
-    hedef = dil(soru)
+    hedef = dil(soru, esitte)
     kel = re.findall(r"[^\W\d_]+(?:'[a-z]+)?", temiz.lower())
     if hedef == "tr" and sum(k in EN for k in kel) >= 3:
         s.append("dil: Türkçe cevapta İngilizce")
@@ -111,7 +115,7 @@ def sorunlar(cevap, soru, facts):
             s.append("parantez kapanmamış")
             break
     for cumle in re.split(r"(?<=[.!?])\s+|\n", cevap):
-        if any(re.search(p, cumle) for p, _ in YOKLAR):
+        if any(re.search(p, cumle) for p, _ in YOKLAR) or GENEL.search(cumle):
             continue
         for ad, p, gerek in KONULAR:
             if re.search(p, cumle) and not (gerek & var):
@@ -128,7 +132,7 @@ def sorunlar(cevap, soru, facts):
 SELAM = re.compile(r"^\W*(merhaba|selam|selamlar|günaydın|iyi (akşamlar|günler|geceler)|nasılsın|naber|kimsin|sen kimsin|"
                    r"hello|hi|hey|good (morning|evening)|how are you|who are you)\b", re.I)
 YILDIZ = re.compile(
-    r"yıldız|kart|uzak|ışı|sıcak|derece|kelvin|parla|kadir|büyük|boyut|yarıçap|kütle|ağır|yaş|metal|kimya|neyden|oluş|"
+    r"yıldız|kart|uzak|\bışı|sıcak|derece|kelvin|parla|kadir|büyük|boyut|yarıçap|kütle|ağır|yaş|metal|kimya|neyden|oluş|"
     r"yaklaş|hız|\beşi\b|çift|değiş|takımyıldız|tayf|\btürü?\b|görebil|görün|görül|gökyüzü|çıplak göz|"
     r"^\W*anlat\b|, anlat|(yıldızı|cismi|bunu|kartı) anlat|özetle|bahset|\badı\b|adını|isim|güneş|nasıl bir|"
     r"ne biliniyor|^\W*(bu|bu cisim) ne\b|^\W*ne bu\b|içinde ne|parsek|rengi|"
@@ -142,15 +146,54 @@ YILDIZ = re.compile(
     r"numbers|shape|look like|\bform|get there|redshift|kırmızıya kay|travel|what will happen|become|"
     r"pulsar|magnetar|nötron|dönüyor|dönme|spin|olay ufku|horizon|yoldaş|keşf|discover|süpernova|supernova|kalıntı|"
     r"remnant|radyo|radio|üye|member|neutron|manyetik|magnetic|enerji|energy|dolunay|full moon|samanyolu|milky way|"
-    r"aydınlat|light up|glow|parlat|ortasında|middle", re.I)
+    r"aydınlat|light up|glow|parlat|ortasında|middle|"
+    r"bakıyorum|looking at|\bbu ne\b|\bne bu\b|kim bu|\bçap[ıi]?\b|wide|canlı|yaşam|\blive\b|coming|toward|flicker|"
+    r"zamandır|been around|alone|partner|bulurum|find it|\bz\b|girsek|girersek|gitsek|yanına|uçsak|\bfl[yew]+\b|"
+    r"close to|which one is this|what is this|what is it\b|image|görüntü|resim|speed|kara deli|distant|\bturn|inside|"
+    r"\bboyu|güven|trust|gidebil|\bad\b|\bend\b|\bbu\b.*\bne\b|doğru mu geliyor|uzay aracı|varırız|gökte|yer kaplı|keşif|yörünge|içinden|yanıp sön|ilişkili|related|"
+    r"periyod|orbit", re.I)
 
 
-def konu_disi(soru):
-    """None: yıldız sorusu. Yoksa kullanıcıya gösterilecek hazır cevap."""
-    tr = dil(soru) == "tr"
-    if YILDIZ.search(soru):
+# Sohbetin ortasında gelen kısa ara sorular ("Neden?", "Bu çok mu?", "Teşekkürler"): önceki cevaba bağlıdır, kendi
+# başına yıldız sözcüğü taşımaz. Yalnızca önceden konuşulmuş bir kart varken (gecmis=True) yıldız sorusu sayılır.
+TAKIP = re.compile(
+    r"neden|niye|niçin|nasıl|nere|nedir|ne demek|anlamı|açıkla|anlat|ayrıntı|biraz daha|başka|peki|yani|gerçekten|"
+    r"emin|güven|kesin|doğru mu|çok mu|az mı|fazla mı|normal mi|karşılaştır|neyle|kıyasla|gibi|kadar mı|"
+    r"teşekkür|tşk|sağ ?ol|eyvallah|anladım|tamam|süper|harika|ilginç|vay|"
+    r"kim|ne zaman|hangi|kaç|nerede|orada|oraya|içine|içinde|yanına|gitsek|girsek|uçsak|canlı|yaşam|hayat|sonu|"
+    r"ölü|bulan|keşf|ad[ıi]|isim|"
+    r"\bwhy\b|\bhow\b|\bwhat\b|\bwhere\b|\bwho\b|\bwhen\b|which|explain|mean|really|sure|trust|reliable|accurate|"
+    r"compare|\bmuch\b|\bmany\b|\ba lot\b|is that|thank|thanks|cheers|\bok\b|okay|great|interesting|wow|got it|"
+    r"inside|\bfly\b|\bgo\b|\bwent\b|\blife\b|alive|fate|\bend\b|discover|found|\bname\b|\bz\b|tell|more|else", re.I)
+# Ara soru sözcükleri taşısa da kartla ilgisi olmayan istekler ("Hava nasıl?", "Bir fıkra anlat")
+KESIN_DISI = re.compile(
+    r"başkent|capital|şiir|poem|\bhava\b|weather|\bmaç|football|futbol|fıkra|joke|python|\bkod|\bcode\b|program|"
+    r"telefon|phone|tarif|recipe|\d+\s*[-+*/x]\s*\d+|film|movie|şarkı|song|siyaset|politic|haber|\bnews\b|çevir|"
+    r"translate|ödev|homework|yemek|\bfood\b", re.I)
+
+
+_KATLA = str.maketrans("çğıöşüÇĞİÖŞÜâîû", "cgiosuCGIOSUaiu")
+
+
+def katla(metin):
+    """Türkçe harfleri ASCII'ye indirir: "yaricapi" yazan da "yarıçapı" yazan gibi anlaşılsın."""
+    return metin.translate(_KATLA)
+
+
+YILDIZ_K = re.compile(katla(YILDIZ.pattern), re.I)
+TAKIP_K = re.compile(katla(TAKIP.pattern), re.I)
+KESIN_DISI_K = re.compile(katla(KESIN_DISI.pattern), re.I)
+SELAM_K = re.compile(katla(SELAM.pattern), re.I)
+
+
+def konu_disi(soru, gecmis=False, esitte="tr"):
+    """None: yıldız sorusu. Yoksa kullanıcıya gösterilecek hazır cevap. gecmis: bu kartla daha önce konuşuldu mu."""
+    tr = dil(soru, esitte) == "tr"
+    k = katla(soru)
+    if YILDIZ.search(soru) or YILDIZ_K.search(k) or (
+            gecmis and TAKIP_K.search(k) and not KESIN_DISI_K.search(k)):
         return None
-    if SELAM.search(soru):
+    if SELAM.search(soru) or SELAM_K.search(k):
         return ("Merhaba! Ben Draugr. Karttaki yıldızı ya da gök cismini anlatabilirim: uzaklığını, büyüklüğünü ya da "
                 "ne olduğunu sorabilirsin." if tr else
                 "Hello! I'm Draugr. I can tell you about the star or object on this card: ask how far away or how big "
