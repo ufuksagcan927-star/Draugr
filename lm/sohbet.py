@@ -54,16 +54,22 @@ class Draugr:
     def cevapla(self, kart, soru, gecmis=(), deneme=4, sicaklik=0.0):
         """kart: modelin gördüğü kart (JSON dizesi). Döner: (cevap, doğrulandı_mı, deneme_sayısı)."""
         facts = json.loads(kart)
-        hazir = konu_disi(soru)
+        hazir = konu_disi(soru, gecmis=bool(gecmis))
         if hazir:  # selam ya da yıldızla ilgisiz soru: model çalıştırılmaz
             return hazir, True, 0
         onek = self.onek(kart, gecmis, soru)
         for i in range(deneme):
             c = self._uret(onek, sicaklik if i == 0 else max(sicaklik, 0.7))
-            if not check_numbers(c, facts) and not sorunlar(c, soru, facts):
+            if not check_numbers(c, facts, sabit()) and not sorunlar(c, soru, facts):
                 return c, True, i + 1
         return ("Bu soruya kartla doğrulanmış bir cevap üretemedim." if dil(soru) == "tr" else
                 "I couldn't produce an answer that the card supports."), False, deneme
+
+
+def sabit():
+    """Şablonların kullandığı sabitler (Voyager hızı, Güneş'in sıcaklığı…): eğitim verisi bunlarla doğrulandı."""
+    import sohbet2
+    return sohbet2.SABIT
 
 
 def sayilar(t):
