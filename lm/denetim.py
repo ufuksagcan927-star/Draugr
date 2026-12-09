@@ -95,6 +95,33 @@ def dil(metin, esitte="tr"):
     return esitte if tr == en else "tr" if tr > en else "en"
 
 
+# ---- Element özeti: "kalsiyum (Güneş'tekinden fazla, [Ca/Fe] = 0,21 ± 0,03)" -----------------------------
+# Sayı kartta olsa bile yön ve ad yanlış olabilir (sohbet_v3 ölçümü: [Ca/Fe] = 0,01'e "fazla", 0,09'a "az").
+# Özet yalnızca |değer| ≥ ESIK olan elementleri "belirgin fark" diye anar (sohbet2.element_ozeti).
+ELEMENT = {"Ni": ("nikel", "nickel"), "Cr": ("krom", "chromium"), "Ti": ("titanyum", "titanium"), "Si": ("silisyum", "silicon"),
+           "Mn": ("mangan", "manganese"), "Ca": ("kalsiyum", "calcium"), "V": ("vanadyum", "vanadium"), "Co": ("kobalt", "cobalt"),
+           "Sc": ("skandiyum", "scandium"), "Mg": ("magnezyum", "magnesium"), "Na": ("sodyum", "sodium"), "C": ("karbon", "carbon"),
+           "Cu": ("bakır", "copper"), "K": ("potasyum", "potassium"), "Y": ("itriyum", "yttrium"), "N": ("azot", "nitrogen"),
+           "Zn": ("çinko", "zinc"), "Al": ("alüminyum", "aluminium"), "Ba": ("baryum", "barium"), "O": ("oksijen", "oxygen")}
+ELEMENT_ESIK = 0.15
+ELEMENT_YON = re.compile(r"([^\W\d_]+) \((Güneş'tekinden fazla|Güneş'tekinden az|more than in the Sun|less than in the Sun), "
+                         r"\[([A-Z][a-z]?)/Fe\] = (-?\d+[.,]\d+)")
+
+
+def element_sorunlari(cevap):
+    s = []
+    for ad, yon, e, v in ELEMENT_YON.findall(cevap):
+        v = float(v.replace(",", "."))
+        fazla = yon in ("Güneş'tekinden fazla", "more than in the Sun")
+        if e in ELEMENT and ad.lower() not in ELEMENT[e]:
+            s.append("element adı yanlış")
+        if (fazla and v <= 0) or (not fazla and v >= 0):
+            s.append("element yönü yanlış")
+        if abs(v) < ELEMENT_ESIK:
+            s.append("belirgin olmayan farkı belirgin dedi")
+    return s
+
+
 def sorunlar(cevap, soru, facts, esitte="tr"):
     var = anahtarlar(facts)
     if not re.fullmatch(r"[A-Z][A-Za-z]{2}", str(facts.get("con", ""))):
@@ -123,7 +150,7 @@ def sorunlar(cevap, soru, facts, esitte="tr"):
     for p, gerek in YOKLAR:
         if re.search(p, cevap) and (gerek & var):
             s.append("kartta olan bir şeye 'yok' dedi")
-    return s
+    return s + element_sorunlari(cevap)
 
 
 # ---- Konu dışı sorular -------------------------------------------------------------------

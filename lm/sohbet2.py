@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.join(KOK, "..", "data"))
 sys.path.insert(0, KOK)
 from verify import check_numbers  # noqa: E402
 from denetim import konu_disi  # noqa: E402
+import denetim as D  # noqa: E402
 from tahmin_kartlari import pg_uret, pg_cumleler, phobetor_uret, phobetor_cumleler, sayi  # noqa: E402
 import derin_sohbet as DS  # noqa: E402
 import sohbet_verisi as SV  # noqa: E402
@@ -360,11 +361,7 @@ def bilgi_topla(kart, tur):
     # İlk sürümde "Kırmızıya kayması" sorusu ışık yolculuğu sorusuyla karışıyordu: galakside ışık yolu uzaklıktan.
     return var
 
-ELEMENT = {"Ni": ("nikel", "nickel"), "Cr": ("krom", "chromium"), "Ti": ("titanyum", "titanium"), "Si": ("silisyum", "silicon"),
-           "Mn": ("mangan", "manganese"), "Ca": ("kalsiyum", "calcium"), "V": ("vanadyum", "vanadium"), "Co": ("kobalt", "cobalt"),
-           "Sc": ("skandiyum", "scandium"), "Mg": ("magnezyum", "magnesium"), "Na": ("sodyum", "sodium"), "C": ("karbon", "carbon"),
-           "Cu": ("bakır", "copper"), "K": ("potasyum", "potassium"), "Y": ("itriyum", "yttrium"), "N": ("azot", "nitrogen"),
-           "Zn": ("çinko", "zinc"), "Al": ("alüminyum", "aluminium"), "Ba": ("baryum", "barium"), "O": ("oksijen", "oxygen")}
+ELEMENT = D.ELEMENT
 
 
 ORAN = re.compile(r"\[([A-Z][a-z]?)/Fe\] = (-?\d+[.,]\d+)(?: ± \d+[.,]\d+)?")

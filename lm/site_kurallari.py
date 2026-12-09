@@ -31,6 +31,7 @@ def main(cikti):
         "CEVAP": {d: {"selam": D.konu_disi(s, esitte=d), "disi": D.konu_disi(q, esitte=d)}
                   for d, s, q in (("tr", "Merhaba", "Hava nasıl?"), ("en", "Hello", "What's the weather like?"))},
         "SABIT": sohbet2.SABIT,
+        "ELEMENT": D.ELEMENT, "ELEMENT_ESIK": D.ELEMENT_ESIK,
     }
     with open(cikti, "w", encoding="utf-8") as f:
         f.write("// Üretildi: Draugr reposu, lm/site_kurallari.py (lm/denetim.py + lm/sohbet2.py SABIT). Elle değiştirmeyin.\n")
