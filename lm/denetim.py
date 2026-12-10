@@ -122,6 +122,59 @@ def element_sorunlari(cevap):
     return s
 
 
+
+# Model element özetini (hangisi belirgin farklı) güvenilir yazamıyor: 20 sayıyı karşılaştırmak bir hesap işi.
+# Cevaptaki özet cümlesi karttaki Poltergeist değerlerinden kuralla yeniden yazılır (sohbet2.element_ozeti ile aynı
+# kural). Sayıların kendisi yine karttan; yalnızca "hangisi belirgin" seçimi koddan gelir.
+OZET_TR = re.compile(r"(?:çoğu Güneş'teki oranda; en belirgin fark [^\W\d_]+ \([^)]*\)(?: ve [^\W\d_]+ \([^)]*\))*"
+                     r"|hepsinin oranı Güneş'tekine çok yakın)")
+OZET_EN = re.compile(r"(?:most are in the Sun's proportions; the clearest difference is [^\W\d_]+ \([^)]*\)"
+                     r"(?: and [^\W\d_]+ \([^)]*\))*|all of them are in proportions very close to the Sun's)")
+
+
+def _sayi2(x, d):
+    s = f"{x:,.2f}"
+    return s.replace(",", "_").replace(".", ",").replace("_", ".") if d == 0 else s
+
+
+def element_ozet_metni(pg, d):
+    """Kartın Poltergeist element oranlarından özet (d: 0 tr, 1 en); 5'ten az element varsa None."""
+    els = [k[:-3] for k in pg if k.endswith("_fe") and not k.endswith("_e") and k != "feh"]
+    if len(els) < 5:
+        return None
+    oran = []
+    for x in els:
+        sem = x[0].upper() + x[1:]
+        if sem not in ELEMENT:
+            continue
+        v = pg[x + "_fe"]
+        ham = f"[{sem}/Fe] = {_sayi2(v, d)}" + (f" ± {_sayi2(pg[x + '_fe_e'], d)}" if x + "_fe_e" in pg else "")
+        oran.append((sem, v, ham))
+    farkli = sorted((o for o in oran if abs(o[1]) >= ELEMENT_ESIK), key=lambda o: -abs(o[1]))[:2]
+    if not farkli:
+        return "hepsinin oranı Güneş'tekine çok yakın" if d == 0 else "all of them are in proportions very close to the Sun's"
+    parca = []
+    for e, v, ham in farkli:
+        yon = ("Güneş'tekinden fazla" if v > 0 else "Güneş'tekinden az") if d == 0 else \
+              ("more than in the Sun" if v > 0 else "less than in the Sun")
+        parca.append(f"{ELEMENT[e][d]} ({yon}, {ham})")
+    if d == 0:
+        return f"çoğu Güneş'teki oranda; en belirgin fark {' ve '.join(parca)}"
+    return f"most are in the Sun's proportions; the clearest difference is {' and '.join(parca)}"
+
+
+def ozet_duzelt(cevap, facts):
+    """Cevaptaki Poltergeist element özetini karttan hesaplananla değiştirir (yoksa cevap aynen döner)."""
+    pg = facts.get("pg") if isinstance(facts, dict) else None
+    if not pg:
+        return cevap
+    for d, r in ((0, OZET_TR), (1, OZET_EN)):
+        dogru = element_ozet_metni(pg, d)
+        if dogru:
+            cevap = r.sub(lambda m: dogru, cevap)
+    return cevap
+
+
 def sorunlar(cevap, soru, facts, esitte="tr"):
     var = anahtarlar(facts)
     if not re.fullmatch(r"[A-Z][A-Za-z]{2}", str(facts.get("con", ""))):

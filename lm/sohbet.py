@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(KOK, "..", "data"))
 from model import GPT, Ayar  # noqa: E402
 from ortak import CEVAP, KART, SON, SORU  # noqa: E402
 from verify import check_numbers  # noqa: E402
-from denetim import dil, konu_disi, sorunlar  # noqa: E402
+from denetim import dil, konu_disi, ozet_duzelt, sorunlar  # noqa: E402
 
 
 class Draugr:
@@ -66,7 +66,7 @@ class Draugr:
             return hazir, True, 0
         onek = self.onek(kart, gecmis, soru)
         for i in range(deneme):
-            c = self._uret(onek, sicaklik if i == 0 else max(sicaklik, 0.7))
+            c = ozet_duzelt(self._uret(onek, sicaklik if i == 0 else max(sicaklik, 0.7)), facts)
             if not self.nedenler(c, soru, facts, esitte):
                 return c, True, i + 1
         return ("Bu soruya kartla doğrulanmış bir cevap üretemedim." if dil(soru, esitte) == "tr" else
