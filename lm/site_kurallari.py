@@ -32,6 +32,9 @@ def main(cikti):
                   for d, s, q in (("tr", "Merhaba", "Hava nasıl?"), ("en", "Hello", "What's the weather like?"))},
         "SABIT": sohbet2.SABIT,
         "ELEMENT": D.ELEMENT, "ELEMENT_ESIK": D.ELEMENT_ESIK,
+        # soru konusu (katlanmış, büyük/küçük harf duyarsız), cevaptaki konu izleri, eğitimdeki soru biçimleri
+        "SORU_KONU": [[k, D.katla(p)] for k, p in D.SORU_KONU],
+        "CEVAP_KONU": D.CEVAP_KONU, "KANONIK": D.KANONIK,
     }
     with open(cikti, "w", encoding="utf-8") as f:
         f.write("// Üretildi: Draugr reposu, lm/site_kurallari.py (lm/denetim.py + lm/sohbet2.py SABIT). Elle değiştirmeyin.\n")

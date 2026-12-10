@@ -282,3 +282,86 @@ def konu_disi(soru, gecmis=False, esitte="tr"):
             "\"Bu ne?\" diye sorabilirsin." if tr else
             "I can only talk about the star or object on this card. You could ask, for example, \"How far away is it?\" "
             "or \"What is this?\"")
+
+
+# ---- Konu uyumu: soru tek bir konuyu soruyorsa cevap o konuda olmalı -----------------------------------
+# %99,7 ölçümü yalnızca uydurmayı yakalıyordu; "uzaklığı ne kadar" sorusuna yarıçap cevabı ya da "uzaklığını söyle"
+# isteğine kartın tamamı denetimden geçiyordu (UFUK'un sitedeki Azha konuşması). Soru konusu kuralla bulunur
+# (yalnızca tek konu açıkça seçilebiliyorsa), cevapta o konunun izi aranır ve başka konulara taşma sayılır.
+SORU_KONU = [
+    ("anlat", r"\banlat|bahset|özetle|her şey|\btell me about\b|\bdescribe\b|\bsummar"),
+    ("uzaklik", r"uzak|mesafe|ışık yılı|kaç parsek|\bfar\b|distance|light ?years?\b"),
+    ("parlaklik", r"parlak|kadir|magnitude|\bbright"),
+    ("sicaklik", r"sıcak|derece|kelvin|\bhot\b|temperature"),
+    ("tur", r"tayf|spektral|\btip\b|\btipi?\b|\brengi\b|\brenk|spectral|\btype\b|colou?r"),
+    ("takimyildiz", r"takımyıldız|gökyüzünde nerede|gökte nerede|constellation|where is it in the sky"),
+    ("isinim", r"ışınım|ışık saçı|luminos|güneş'ten parlak|than the sun|shine more"),
+    # aşağıdakiler yalnızca karışıklığı ayırmak için: eşleşen soru çok konulu sayılır ve denetlenmez
+    ("hiz", r"yaklaş|uzaklaş|towards us|away\b|hız|speed|velocity|moving"),
+    ("poltergeist", r"poltergeist|tayfından|spectrum tell"),
+    ("radyo", r"radyo|radio"),
+    ("ikili", r"\bbir de\b|\band its\b|\band the\b"),
+]
+CEVAP_KONU = {
+    "uzaklik": r"ışık yılı|parsek|light years?|parsecs?|uzaklı|distance|kırmızıya kayma|redshift",
+    "parlaklik": r"kadir|\bmag\b|[Mm]agnitude|parlaklı|brightness",
+    "sicaklik": r"\d K\b|kelvin|sıcaklı|temperature",
+    "tur": r"[Tt]ayf türü|spectral type|tipi? (?:bir )?yıldız|-type star",
+    "takimyildiz": r"takımyıldız|constellation|Look towards|^In [A-Z]|[A-Z][a-z]+ \([A-Z][a-z]{2}\)",
+    "isinim": r"[Iı]şınım|ışık yayıyor|katı kadar ışık|times the Sun's|as much light|luminosity|Sun's visible light|görsel ışığının",
+    "yaricap": r"yarıçap|radius",
+    "kutle": r"kütle|\bmass",
+    "yas": r"yaş|\bage\b|years old",
+}
+_SORU_KONU = [(k, re.compile(katla(p), re.I)) for k, p in SORU_KONU]
+_CEVAP_KONU = {k: re.compile(p) for k, p in CEVAP_KONU.items()}
+
+
+def soru_konusu(soru):
+    """Sorunun tek konusu (kuralla), açık değilse None. 'anlat' önceliklidir."""
+    s = katla(soru.replace("İ", "i").replace("I", "ı").lower())
+    bulunan = [k for k, r in _SORU_KONU if r.search(s)]
+    if "anlat" in bulunan:
+        return "anlat"
+    return bulunan[0] if len(bulunan) == 1 else None
+
+
+def cevap_konulari(cevap):
+    return {k for k, r in _CEVAP_KONU.items() if r.search(cevap)}
+
+
+def konu_sorunlari(cevap, soru):
+    """Soru tek bir konuyu soruyorsa: cevapta o konu olmalı, en çok iki başka konuya taşabilir."""
+    k = soru_konusu(soru)
+    if k not in CEVAP_KONU:     # anlat, çok konulu ya da ayırt edici olmayan soru
+        return []
+    var = cevap_konulari(cevap)
+    s = []
+    if k not in var:
+        s.append(f"soru {k}, cevap başka konuda")
+    if len(var - {k}) >= 3:
+        s.append(f"soru {k}, cevap kartın tamamını anlatıyor")
+    return s
+
+
+# ---- Soruyu eğitimdeki biçime çevirme ---------------------------------------------------------------
+# Model eğitim kalıplarındaki sorularda çok iyi (%99,7), ama "uzaklığını söyle", "uzaklık?", "kaç ışık yılı
+# ötede" gibi görmediği biçimlerde konuyu karıştırıyor. Soru konusu kuralla açıkça bulunabiliyorsa modele
+# o konunun eğitimdeki soru biçimi verilir; kullanıcı kendi sorusunu görür. Bulunamazsa soru olduğu gibi gider.
+KANONIK = {
+    "uzaklik": ("Ne kadar uzak?", "How far away is it?"),
+    "parlaklik": ("Ne kadar parlak?", "How bright is it?"),
+    "sicaklik": ("Yüzey sıcaklığı kaç derece?", "What is its surface temperature?"),
+    "tur": ("Tayf türü ne?", "What is its spectral type?"),
+    "takimyildiz": ("Hangi takımyıldızda?", "Which constellation is it in?"),
+    "isinim": ("Işınım gücü ne kadar?", "What is its luminosity?"),
+    "anlat": ("Bu yıldızı anlat.", "Tell me about this star."),
+}
+
+
+def kanonik_soru(soru, esitte="tr", yildiz=True):
+    """Modele gidecek soru: konusu açık ve yıldız kartıysa eğitimdeki biçim, yoksa sorunun kendisi."""
+    k = soru_konusu(soru)
+    if not yildiz or k not in KANONIK:
+        return soru
+    return KANONIK[k][0 if dil(soru, esitte) == "tr" else 1]

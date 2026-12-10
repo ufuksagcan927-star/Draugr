@@ -106,8 +106,10 @@ def check_numbers(text, facts, template=""):
             if ad_parcasi and v < 10 and v == int(v):
                 ok = True
             # yazılan basamak sayısına göre yuvarlama payı: "22" → ±0,5, "0,45" → ±0,005
-            m = re.search(r"[.,](\d{1,2})$", tok)
-            dec = len(m.group(1)) if m and not re.search(r"\d[.,]\d{3}$", tok) else 0
+            # (eskiden yalnızca 1-2 ondalık sayılıyordu: "0,0950" payı ±0,5 alıp 0,08 ile eşleşiyordu)
+            m = re.search(r"[.,](\d+)$", tok)
+            binlik = re.search(r"\d[.,]\d{3}$", tok) and not re.fullmatch(r"[-−]?0[.,]\d+", tok)
+            dec = len(m.group(1)) if m and not binlik else 0
             aday = known if (dec == 0 and abs(v) < 10) else known | isaretsiz
             for k in aday:
                 tol = max(0.5 * 10 ** -dec / (100 if yuzde else 1), abs(k) * 0.006) * 1.001
@@ -137,6 +139,8 @@ if __name__ == "__main__":
     assert check_numbers("about 5 times the Sun's light", b) == ["5"]
     assert check_numbers("Bize yaklaşıyor: saniyede 12,3 km", {"rv": -12.3}) == []
     g = {"derived": {"ly": 2510000, "mass_lhi": 457000000}}
+    assert check_numbers("Kartta 0,0950 ışık yılı kadar uzakta.", {"age": 0.0836}) == ["0,0950"]
+    assert check_numbers("[Fe/H] = 0,095", {"feh": 0.0952}) == []
     assert check_numbers("Uzaklığı 2,51 milyon ışık yılı; 457 milyon Güneş kütlesi.", g) == []
     assert check_numbers("It is 2.51 million light years away.", g) == []
     assert check_numbers("2,52 bin ışık yılı", g) == ["2,52"]
