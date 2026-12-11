@@ -36,12 +36,13 @@ class Draugr:
         self.sp = spm.SentencePieceProcessor(model_file=sp_yolu)
         self.son = self.sp.piece_to_id(SON)
 
-    def _uret(self, onceki, sicaklik, n=200):
+    def _uret(self, onceki, sicaklik, n=900):
         ids = torch.tensor([onceki], device=self.cihaz)
         with torch.autocast(self.cihaz, dtype=torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16) if self.cihaz == "cuda" else torch.no_grad():
             out = self.model.uret(ids, n, sicaklik=sicaklik, dur=self.son)
         yeni = out[0, len(onceki):].tolist()
-        if self.son in yeni:
+        self.bitti = self.son in yeni   # <|son|> gelmeden kesilen cevap yarımdır
+        if self.bitti:
             yeni = yeni[: yeni.index(self.son)]
         return self.sp.decode(yeni).strip()
 
@@ -60,7 +61,7 @@ class Draugr:
         onek = self.onek(kart, gecmis, soru)
         for i in range(deneme):
             c = self._uret(onek, sicaklik if i == 0 else max(sicaklik, 0.7))
-            if not check_numbers(c, facts) and not sorunlar(c, soru, facts):
+            if self.bitti and not check_numbers(c, facts) and not sorunlar(c, soru, facts):
                 return c, True, i + 1
         return ("Bu soruya kartla doğrulanmış bir cevap üretemedim." if dil(soru) == "tr" else
                 "I couldn't produce an answer that the card supports."), False, deneme
